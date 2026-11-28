@@ -7,7 +7,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-filetransfer}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
     ports:
-      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+      # Localhost-only by default; set BACKEND_BIND=0.0.0.0 to let other LAN devices register.
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
     depends_on:
       # Wait for database readiness before Spring applies migrations and serves requests.
       postgres:

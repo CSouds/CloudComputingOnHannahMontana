@@ -23,23 +23,29 @@ std::string Register::promptForToken() const {
     return token;
 }
 
+// Remove trailing slashes so saved and requested URLs share one form.
+std::string Register::normalizeBackendUrl(const std::string& backendUrl) const {
+    std::string url = backendUrl;
+    while (!url.empty() && url.back() == '/') url.pop_back();
+    return url;
+}
+
 // Submit enrollment to the backend, which checks and consumes the admin-created invitation.
 std::string Register::registerDevice(
     const std::string& backendUrl,
     const std::string& displayName,
+    const std::string& deviceType,
     const std::string& invitationToken
 ) const {
-    std::string endpoint = backendUrl;
+    const std::string endpoint = normalizeBackendUrl(backendUrl) + "/devices/register";
 
-    // remove trailing / characters, and add the correct backend
-    while (!endpoint.empty() && endpoint.back() == '/') endpoint.pop_back();
-    endpoint += "/devices/register";
-
-    // create the request in json format
-    const std::string request = nlohmann::json{
+    // create the request in json format, sending a type only when one was given
+    nlohmann::json body{
         {"displayName", displayName},
         {"invitationToken", invitationToken}
-    }.dump();
+    };
+    if (!deviceType.empty()) body["deviceType"] = deviceType;
+    const std::string request = body.dump();
 
     // send the request and capture the response
     const auto response = api::postJson(endpoint, request);
@@ -53,13 +59,19 @@ std::string Register::registerDevice(
 }
 
 // Save only a complete device identity, without overwriting credentials from an earlier enrollment.
-void Register::saveRegistration(const std::string& response, const std::string& filePath) const {
-    const auto registration = nlohmann::json::parse(response);
+void Register::saveRegistration(
+    const std::string& response,
+    const std::string& backendUrl,
+    const std::string& filePath
+) const {
+    auto registration = nlohmann::json::parse(response);
     if (registration.at("deviceId").get<std::string>().empty() ||
         registration.at("groupId").get<std::string>().empty() ||
         !validateToken(registration.at("deviceToken").get<std::string>())) {
         throw std::runtime_error("The backend returned incomplete registration details.");
     }
+    // Later agent commands contact the same backend without asking for its address again.
+    registration["backendUrl"] = normalizeBackendUrl(backendUrl);
     const std::string data = registration.dump(2) + '\n';
 
     // Create an owner-only file from the outset so other users cannot read the device token.
