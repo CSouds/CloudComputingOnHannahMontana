@@ -1,0 +1,51 @@
+.devices-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+}
+
+.devices-table th,
+.devices-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--app-border);
+  text-align: left;
+}
+
+.devices-table th {
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.devices-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.devices-muted {
+  color: var(--app-text-muted);
+}
+
+.devices-online {
+  color: var(--status-success);
+}
+
+.devices-error {
+  color: var(--app-text-muted);
+}
+
+.devices-update {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent-base);
+  color: var(--accent-contrast);
+  font: inherit;
+  cursor: pointer;
+}
+
+.devices-update:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

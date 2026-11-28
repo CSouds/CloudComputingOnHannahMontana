@@ -21,5 +21,10 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET")
                 .allowedHeaders("Authorization");
+        // Let the UI's Update button request an update for a device in its group.
+        registry.addMapping("/devices/*/update")
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("POST")
+                .allowedHeaders("Authorization");
     }
 }

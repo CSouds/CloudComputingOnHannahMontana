@@ -7,11 +7,15 @@ const deviceToken = import.meta.env.VITE_DEVICE_TOKEN
 export type DeviceType = 'laptop' | 'desktop' | 'server'
 
 // Mirrors the backend's DeviceSummary record. deviceType is null when the device never reported one.
+// agentVersion is the git commit the device's agent runs, or null before its first heartbeat.
 export interface Device {
   id: string
   displayName: string
   deviceType: DeviceType | null
   registeredAt: string
+  agentVersion: string | null
+  online: boolean
+  updatePending: boolean
 }
 
 // Mirrors the backend's GroupDevicesResponse record.
@@ -34,6 +38,21 @@ export async function getDevices(signal?: AbortSignal): Promise<GroupDevices> {
     throw new Error(`Could not load devices (HTTP ${response.status}).`)
   }
   return response.json()
+}
+
+// Asks a device to pull the latest main and rebuild its agent on its next heartbeat.
+export async function requestUpdate(deviceId: string): Promise<void> {
+  if (!deviceToken) {
+    throw new Error('VITE_DEVICE_TOKEN is not set in ui/.env.local.')
+  }
+
+  const response = await fetch(`${backendUrl}/devices/${deviceId}/update`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${deviceToken}` },
+  })
+  if (!response.ok) {
+    throw new Error(`Could not request an update (HTTP ${response.status}).`)
+  }
 }
 
 // Presence is mocked until the local agent can report reachable devices.

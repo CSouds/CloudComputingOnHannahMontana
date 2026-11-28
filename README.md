@@ -74,6 +74,39 @@ Paste the invitation token when prompted. On success, the agent confirms registr
 and saves the backend URL, device ID, group ID, and token in `agent/registration.json`. This file
 is ignored by Git. An existing file prevents registering again accidentally.
 
+## Keep the agent running (Linux)
+
+`FileTransfer run` checks in with the backend every 10 seconds, so the UI can show the
+device as online with its version. Pressing **Update** on the Devices tab makes the agent
+pull the latest `main`, rebuild, and restart on the new version.
+
+Install it as a systemd service once, from `agent/build` after registering:
+
+```sh
+sudo tee /etc/systemd/system/filetransfer-agent.service >/dev/null <<EOF
+[Unit]
+Description=FileTransfer agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=$USER
+ExecStart=$PWD/FileTransfer run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now filetransfer-agent
+```
+
+Use `journalctl -u filetransfer-agent -f` to watch it. Updates run `agent/scripts/update.sh`,
+which needs the clone to be on `main` with no local changes. Devices registered before the
+backend URL was saved need `"backendUrl": "http://<backend-host>:8080"` added to
+`agent/registration.json`.
+
 ## Start the UI
 
 With the backend running and a device registered, run from the project root:

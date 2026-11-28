@@ -7,7 +7,7 @@
 namespace api {
 
 // Share HTTP setup, response collection, and timeouts across backend operations.
-HttpResponse postJson(const std::string& url, const std::string& body) {
+HttpResponse postJson(const std::string& url, const std::string& body, const std::string& bearerToken) {
     HttpResponse response{};
 
     // Release HTTP resources on every failure path before reporting the error to the caller.
@@ -15,6 +15,11 @@ HttpResponse postJson(const std::string& url, const std::string& body) {
         throw std::runtime_error("Could not initialize libcurl.");
     CURL* curl = curl_easy_init();
     curl_slist* headers = curl_slist_append(nullptr, "Content-Type: application/json");
+    if (headers && !bearerToken.empty()) {
+        curl_slist* withAuth = curl_slist_append(headers, ("Authorization: Bearer " + bearerToken).c_str());
+        if (!withAuth) curl_slist_free_all(headers);
+        headers = withAuth;
+    }
     if (!curl || !headers) {
         curl_slist_free_all(headers);
         if (curl) curl_easy_cleanup(curl);
