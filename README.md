@@ -60,11 +60,18 @@ mkdir -p build
 cd build
 cmake ..
 make
-./FileTransfer register http://localhost:8080 "My laptop"
+./FileTransfer register http://localhost:8080 "My laptop" --type laptop
 ```
 
+`--type` is optional and accepts `laptop`, `desktop`, or `server`; the UI uses it to
+pick the device's artwork.
+
+To register a device on another machine on your network, start the backend with
+`BACKEND_BIND=0.0.0.0 docker compose up -d` so it accepts LAN connections, then use
+this computer's LAN IP address in place of `localhost`.
+
 Paste the invitation token when prompted. On success, the agent confirms registration
-and saves the device ID, group ID, and token in `agent/registration.json`. This file
+and saves the backend URL, device ID, group ID, and token in `agent/registration.json`. This file
 is ignored by Git. An existing file prevents registering again accidentally.
 
 ## Start the UI
