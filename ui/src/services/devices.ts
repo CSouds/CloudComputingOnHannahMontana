@@ -55,5 +55,7 @@ export async function requestUpdate(deviceId: string): Promise<void> {
   }
 }
 
-// Presence is mocked until the local agent can report reachable devices.
-export { getOnlineDeviceIds } from './mock/devices'
+// Devices whose agent checked in recently, as a set for quick lookups.
+export function getOnlineDeviceIds(devices: Device[]): Set<string> {
+  return new Set(devices.filter((device) => device.online).map((device) => device.id))
+}

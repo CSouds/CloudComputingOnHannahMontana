@@ -78,19 +78,24 @@ is ignored by Git. An existing file prevents registering again accidentally.
 
 `FileTransfer run` checks in with the backend every 10 seconds, so the UI can show the
 device as online with its version. Pressing **Update** on the Devices tab makes the agent
-pull the latest `main`, rebuild, and start again on the new version.
+pull the latest `main`, rebuild, and start again on the new version. The button shows
+**Up to date** when the device already runs GitHub's latest `main`.
 
-Start it from `agent/build` after registering, and again after each reboot:
+On Linux, start it at every boot (and after any crash) with a systemd service. Run once,
+after building and registering:
 
 ```sh
-./FileTransfer run
+agent/scripts/install-service.sh
 ```
 
-It stops when its terminal closes; use `nohup ./FileTransfer run > agent.log 2>&1 &` to keep
-it running in the background. Updates run `agent/scripts/update.sh`, which needs the clone
-to be on `main` with no local changes; if the pull or build fails, the current version
-starts again. Devices registered before the backend URL was saved need
-`"backendUrl": "http://<backend-host>:8080"` added to `agent/registration.json`.
+Follow it with `sudo journalctl -u filetransfer-agent -f`. Without the service, run
+`./FileTransfer run` from `agent/build`; updates still restart it, but it stops when its
+terminal closes and does not start at boot.
+
+Updates run `agent/scripts/update.sh`, which needs the clone to be on `main` with no local
+changes; if the pull or build fails, the current version starts again. Devices registered
+before the backend URL was saved need `"backendUrl": "http://<backend-host>:8080"` added
+to `agent/registration.json`.
 
 ## Start the UI
 
