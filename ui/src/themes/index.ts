@@ -1,13 +1,11 @@
-import { blueTheme } from './blue'
-import { greenTheme } from './green'
-import { greenDarkTheme } from './greenDark'
+import { duskTheme, graphiteTheme, midnightTheme, sageTheme } from './catalog'
 import type { Theme, ThemeDefinition } from './theme'
 
 export type { Theme, ThemeDefinition } from './theme'
 
 // Every theme offered in Settings, in display order. The first is the default.
-export const themes: ThemeDefinition[] = [greenTheme, greenDarkTheme, blueTheme]
-export const defaultTheme = greenTheme
+export const themes: ThemeDefinition[] = [sageTheme, midnightTheme, duskTheme, graphiteTheme]
+export const defaultTheme = sageTheme
 
 const storageKey = 'theme'
 
