@@ -11,6 +11,7 @@ struct HttpResponse {
 };
 
 // Send JSON once and return the HTTP response, or throw when the network operation fails.
-HttpResponse postJson(const std::string& url, const std::string& body);
+// A non-empty bearerToken is sent as the Authorization header.
+HttpResponse postJson(const std::string& url, const std::string& body, const std::string& bearerToken = "");
 
 } // namespace api

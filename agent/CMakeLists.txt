@@ -21,11 +21,27 @@ add_executable(FileTransfer
     src/main.cpp
     src/register/register.cpp
     src/api/http.cpp
+    src/run/run.cpp
 )
+
+# Report the commit this binary was built from; re-running cmake (as the update script does) refreshes it.
+execute_process(
+    COMMAND git rev-parse --short HEAD
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE FILETRANSFER_VERSION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+)
+if(NOT FILETRANSFER_VERSION)
+    set(FILETRANSFER_VERSION unknown)
+endif()
 
 # Let feature folders include shared helpers relative to the source directory.
 target_include_directories(FileTransfer PRIVATE src)
 
 # Save this installation's credentials in agent/ regardless of the shell's working directory.
-target_compile_definitions(FileTransfer PRIVATE FILETRANSFER_AGENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(FileTransfer PRIVATE
+    FILETRANSFER_AGENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    FILETRANSFER_VERSION="${FILETRANSFER_VERSION}"
+)
 target_link_libraries(FileTransfer PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)

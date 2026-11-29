@@ -3,3 +3,4 @@ dist/
 
 # Local secrets such as the device token.
 *.local
+*.tsbuildinfo

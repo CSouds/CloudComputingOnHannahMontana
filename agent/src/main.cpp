@@ -1,4 +1,5 @@
 #include "register/register.hpp"
+#include "run/run.hpp"
 
 #include <exception>
 #include <filesystem>
@@ -6,10 +7,14 @@
 #include <string_view>
 
 // Enroll this device using the backend address, display name, and optional type supplied on the command line.
+// "run" instead keeps the agent checking in with the backend until it is asked to update.
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "run") return runAgent(FILETRANSFER_AGENT_DIR);
+
     const bool hasType = argc == 6 && std::string_view(argv[4]) == "--type";
     if ((argc != 4 && !hasType) || std::string_view(argv[1]) != "register") {
-        std::cerr << "Usage: FileTransfer register <backend-url> <display-name> [--type laptop|desktop|server]\n";
+        std::cerr << "Usage: FileTransfer register <backend-url> <display-name> [--type laptop|desktop|server]\n"
+                  << "       FileTransfer run\n";
         return 1;
     }
 

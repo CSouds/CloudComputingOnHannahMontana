@@ -3,6 +3,7 @@ package com.cloudcomputing.backend.devices;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,7 +32,7 @@ public class DeviceRepository {
     // Authenticate through an active credential that belongs to a device that is still active.
     public Optional<Device> findActiveByTokenHash(String tokenHash) {
         return jdbc.query("""
-                SELECT d.id, d.group_id, d.display_name, d.device_type, d.registered_at, d.revoked_at
+                SELECT d.*
                 FROM devices d
                 JOIN device_credentials c ON c.device_id = d.id
                 WHERE c.token_hash = ? AND c.revoked_at IS NULL AND d.revoked_at IS NULL
@@ -41,19 +42,45 @@ public class DeviceRepository {
     // List a group's active members in a stable order for display.
     public List<Device> findActiveByGroupId(UUID groupId) {
         return jdbc.query("""
-                SELECT id, group_id, display_name, device_type, registered_at, revoked_at
+                SELECT *
                 FROM devices
                 WHERE group_id = ? AND revoked_at IS NULL
                 ORDER BY registered_at, id
                 """, DeviceRepository::mapDevice, groupId);
     }
 
+    // Record a heartbeat and hand over any pending update request exactly once.
+    // Returns whether an update had been requested before this heartbeat.
+    public boolean recordHeartbeat(UUID deviceId, String agentVersion, Instant seenAt) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                UPDATE devices d
+                SET agent_version = ?, last_seen_at = ?, update_requested_at = NULL
+                FROM (SELECT id, update_requested_at FROM devices WHERE id = ? FOR UPDATE) previous
+                WHERE d.id = previous.id
+                RETURNING previous.update_requested_at IS NOT NULL
+                """, Boolean.class, agentVersion, Timestamp.from(seenAt), deviceId));
+    }
+
+    // Flag an active device in the given group for update; returns false if no such device exists.
+    public boolean requestUpdate(UUID deviceId, UUID groupId, Instant requestedAt) {
+        return jdbc.update("""
+                UPDATE devices SET update_requested_at = ?
+                WHERE id = ? AND group_id = ? AND revoked_at IS NULL
+                """, Timestamp.from(requestedAt), deviceId, groupId) == 1;
+    }
+
     // Convert one devices row into the shared record used by registration and listing.
     private static Device mapDevice(ResultSet row, int index) throws SQLException {
-        var revokedAt = row.getTimestamp("revoked_at");
         return new Device(row.getObject("id", UUID.class), row.getObject("group_id", UUID.class),
                 row.getString("display_name"), row.getString("device_type"),
-                row.getTimestamp("registered_at").toInstant(),
-                revokedAt == null ? null : revokedAt.toInstant());
+                row.getTimestamp("registered_at").toInstant(), instant(row, "revoked_at"),
+                row.getString("agent_version"), instant(row, "last_seen_at"),
+                instant(row, "update_requested_at"));
+    }
+
+    // Read an optional timestamp column.
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        var value = row.getTimestamp(column);
+        return value == null ? null : value.toInstant();
     }
 }
