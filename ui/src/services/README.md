@@ -7,7 +7,10 @@ Components import from public service modules such as `devices.ts` and `transfer
 | Call | Result | Implementation |
 | --- | --- | --- |
 | `getDevices(signal?)` | Group devices and current device ID | Existing backend HTTP request |
-| `getOnlineDeviceIds(signal?)` | Reachable device IDs | Mock: empty until presence exists |
+| `getOnlineDeviceIds(devices)` | Set of IDs whose agent checked in recently | Derived from `getDevices` results |
+| `requestUpdate(deviceId)` | Resolves once the backend accepts the request | Existing backend HTTP request |
+| `useGroupDevices()` | React hook: devices refreshed every 5 seconds | Wraps `getDevices` |
+| `getLatestAgentVersion(signal?)` | Full SHA of GitHub `main`, or `null` | GitHub API, cached for 2 minutes |
 | `getQueue(signal?)` | Ordered `QueuedTransfer[]` snapshot | Mock: 32 fixture items initially |
 | `getRecentTransfers(signal?)` | Completed transfers, newest first | Mock: `RecentTransfers.json` |
 | `changeQueueOrder(id, targetId)` | Updated queue snapshot | Mock: move the item to the target's previous index |
@@ -22,7 +25,7 @@ To preview Home's idle states, set `mock/Queue.json` to `[]` and reload. The thr
 
 ## Switching to the agent
 
-Replace implementations in the public service modules with HTTP calls, preserving these function signatures and return shapes. Adapt the agent's response to the UI types inside the service when necessary. Replace the presence re-export in `devices.ts` as well, then delete the unused `mock/` directory. React components keep their imports and handlers.
+Replace implementations in the public service modules with HTTP calls, preserving these function signatures and return shapes. Adapt the agent's response to the UI types inside the service when necessary. Then delete the unused `mock/` directory. React components keep their imports and handlers.
 
 Files, sharing, settings, and actual file transport are still unimplemented. Add their service contracts when their UI behavior is built rather than inventing unused API calls now.
 

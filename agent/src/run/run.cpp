@@ -47,7 +47,7 @@ int runAgent(const std::filesystem::path& agentDir) {
                 std::cerr << "Heartbeat rejected with HTTP " << response.status << '\n';
             } else if (nlohmann::json::parse(response.body).value("updateRequested", false)) {
                 // Replace this process with the update script so the binary isn't running while it's rebuilt.
-                // When the script exits, systemd restarts the agent from the new binary.
+                // The script starts the rebuilt agent when it finishes.
                 const auto script = (agentDir / "scripts" / "update.sh").string();
                 std::cout << "Update requested; running " << script << std::endl;
                 ::execl("/bin/sh", "sh", script.c_str(), static_cast<char*>(nullptr));

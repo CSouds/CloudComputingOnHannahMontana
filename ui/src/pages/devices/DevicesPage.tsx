@@ -1,40 +1,34 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getDevices, requestUpdate, type GroupDevices } from '../../services/devices'
+import { useEffect, useState } from 'react'
+import { getLatestAgentVersion, isUpToDate } from '../../services/agentVersion'
+import { requestUpdate, type Device } from '../../services/devices'
+import { useGroupDevices } from '../../services/useGroupDevices'
 import './DevicesPage.css'
 
-// Refresh often enough to see a device come back online on its new version after an update.
-const REFRESH_MS = 5000
+// What the device's button should say and whether it can be pressed.
+function updateButton(device: Device, latestSha: string | null) {
+  if (device.updatePending) return { label: 'Update requested', disabled: true }
+  if (isUpToDate(device.agentVersion, latestSha)) return { label: 'Up to date', disabled: true }
+  // The agent only picks up the request while running, so require it to be online.
+  return { label: 'Update', disabled: !device.online }
+}
 
 export default function DevicesPage() {
-  const [result, setResult] = useState<GroupDevices | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { result, error, setError, reload } = useGroupDevices()
+  const [latestSha, setLatestSha] = useState<string | null>(null)
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const devices = await getDevices(signal)
-      if (signal?.aborted) return
-      setResult(devices)
-      setError(null)
-    } catch (err) {
-      if (signal?.aborted) return
-      setError(err instanceof Error ? err.message : 'Could not load devices.')
-    }
-  }, [])
-
+  // Check for a newer main on each device refresh; the service caches GitHub's answer.
   useEffect(() => {
     const controller = new AbortController()
-    load(controller.signal)
-    const timer = setInterval(() => load(controller.signal), REFRESH_MS)
-    return () => {
-      controller.abort()
-      clearInterval(timer)
-    }
-  }, [load])
+    getLatestAgentVersion(controller.signal).then((sha) => {
+      if (!controller.signal.aborted) setLatestSha(sha)
+    })
+    return () => controller.abort()
+  }, [result])
 
   async function update(deviceId: string) {
     try {
       await requestUpdate(deviceId)
-      await load()
+      await reload()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not request an update.')
     }
@@ -55,31 +49,33 @@ export default function DevicesPage() {
           </tr>
         </thead>
         <tbody>
-          {result.devices.map((device) => (
-            <tr key={device.id}>
-              <td>
-                {device.displayName}
-                {device.id === result.currentDeviceId && <span className="devices-muted"> (this device)</span>}
-              </td>
-              <td className={device.online ? 'devices-online' : 'devices-muted'}>
-                {device.online ? 'Online' : 'Offline'}
-              </td>
-              <td>
-                <code>{device.agentVersion ?? '—'}</code>
-              </td>
-              <td>
-                {/* The agent only picks up the request while running, so require it to be online. */}
-                <button
-                  type="button"
-                  className="devices-update"
-                  disabled={!device.online || device.updatePending}
-                  onClick={() => update(device.id)}
-                >
-                  {device.updatePending ? 'Update requested' : 'Update'}
-                </button>
-              </td>
-            </tr>
-          ))}
+          {result.devices.map((device) => {
+            const button = updateButton(device, latestSha)
+            return (
+              <tr key={device.id}>
+                <td>
+                  {device.displayName}
+                  {device.id === result.currentDeviceId && <span className="devices-muted"> (this device)</span>}
+                </td>
+                <td className={device.online ? 'devices-online' : 'devices-muted'}>
+                  {device.online ? 'Online' : 'Offline'}
+                </td>
+                <td>
+                  <code>{device.agentVersion ?? '—'}</code>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="devices-update"
+                    disabled={button.disabled}
+                    onClick={() => update(device.id)}
+                  >
+                    {button.label}
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </section>

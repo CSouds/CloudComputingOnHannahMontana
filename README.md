@@ -2,122 +2,144 @@
 
 A cloud computing class project for transferring files between devices on the same network.
 
-The C++ agent supports device registration, and the React UI lists registered devices.
-File transfers are still to come.
+Devices register with a shared backend, check in so the UI can show which are online,
+and can be updated from the UI's Devices tab. File transfers are still to come.
 
 ## Why a backend?
 
-The Spring Boot backend registers devices, assigns them to groups, and validates
-invitations. PostgreSQL saves those records across restarts. Each device receives
-an ID and token for future authentication. File transfers will be **peer to peer,
-directly between C++ agents**; file contents will not pass through the Spring Boot backend.
+The Spring Boot backend registers devices, assigns them to groups, validates
+invitations, and tracks which devices are online. PostgreSQL saves those records across
+restarts. Each device receives an ID and token for authentication. File transfers will be
+**peer to peer, directly between C++ agents**; file contents will not pass through the
+Spring Boot backend.
+
+## How the pieces fit
+
+One computer, the **host**, runs the backend and the UI in Docker. Every device, including
+the host if you like, runs the C++ agent. Agents reach the backend at the host's LAN IP
+address, so all devices must be on the same network.
+
+```
+Device (agent) ──heartbeat every 10s──▶ Host: backend :8080 ◀── UI :3000 (browser on host)
+```
 
 ## Requirements
 
-- Docker with Docker Compose.
-- A C++17 compiler, CMake 3.16+, Make, Git, and libcurl 7.85+ development headers.
+- **Host:** Docker with Docker Compose. Java runs inside Docker.
+- **Each device:** a C++17 compiler, CMake 3.16+, Make, Git, and libcurl 7.85+ headers.
+  On Ubuntu/Debian: `sudo apt install -y build-essential cmake git libcurl4-openssl-dev`.
+  On Fedora: `sudo dnf install -y gcc-c++ make cmake git libcurl-devel`.
+  On macOS, install Xcode Command Line Tools and `brew install cmake`.
 
-Java runs inside Docker. The first build needs internet access to download dependencies.
+The first builds need internet access to download dependencies. Ubuntu 22.04 ships
+libcurl 7.81, which is too old; use 24.04 or Debian 12 or newer.
 
-## Start the backend
+## 1. Start the backend (host)
 
 From the project root:
 
 ```sh
 cd backend
-docker compose up -d
+BACKEND_BIND=0.0.0.0 docker compose up -d
 ```
 
-This starts Spring Boot and PostgreSQL. The API runs at `http://localhost:8080`;
-`curl http://localhost:8080/health` returns `{"status":"ok"}` when ready.
+This starts Spring Boot and PostgreSQL. `BACKEND_BIND=0.0.0.0` lets other devices on your
+network reach the API; without it, the backend only accepts connections from the host
+itself. Pass it every time you run `docker compose up`. Because the API uses plain HTTP and
+development passwords, only do this on a network you trust.
 
-From `backend/`, use `docker compose stop` to stop both services. After Java
-changes, use `docker compose up -d --build` to rebuild. Stopping keeps your data.
+Find the host's LAN IP address (on macOS, `ipconfig getifaddr en0`; on Linux,
+`hostname -I`). From another device, `curl http://HOST_IP:8080/health` should return
+`{"status":"ok"}`. The IP can change; reserve it in your router's settings to keep it fixed.
 
-## Create an invitation
+From `backend/`, use `docker compose stop` to stop both services; stopping keeps your data.
+After Java changes, add `--build`: `BACKEND_BIND=0.0.0.0 docker compose up -d --build`.
 
-Still in `backend/`, create a group:
+## 2. Create a group and an invitation (host)
+
+Create a group once:
 
 ```sh
 docker compose exec backend java -jar /app/backend.jar admin create-group --name="My devices"
 ```
 
-Use the printed group ID to create an invitation:
+Keep the printed group ID; every device joins this group. If you've lost it, read
+`groupId` from any registered device's `agent/registration.json`.
+
+For each device you register, create an invitation:
 
 ```sh
 docker compose exec backend java -jar /app/backend.jar admin create-invitation --group-id="GROUP_ID"
 ```
 
-Copy the invitation token. Each invitation works once and expires after 10 minutes.
+Copy the invitation token. It is shown only once, works once, and expires after 10
+minutes (add `--expires-in-minutes=30` for longer). To paste it on another machine, SSH
+into that machine from the host, or send it to yourself.
 
-## Register a device
+## 3. Register a device (each device)
 
-From `backend/`, move into the agent's build folder, then build and run:
-
-```sh
-cd ../agent
-mkdir -p build
-cd build
-cmake ..
-make
-./FileTransfer register http://localhost:8080 "My laptop" --type laptop
-```
-
-`--type` is optional and accepts `laptop`, `desktop`, or `server`; the UI uses it to
-pick the device's artwork.
-
-To register a device on another machine on your network, start the backend with
-`BACKEND_BIND=0.0.0.0 docker compose up -d` so it accepts LAN connections, then use
-this computer's LAN IP address in place of `localhost`.
-
-Paste the invitation token when prompted. On success, the agent confirms registration
-and saves the backend URL, device ID, group ID, and token in `agent/registration.json`. This file
-is ignored by Git. An existing file prevents registering again accidentally.
-
-## Keep the agent running (Linux)
-
-`FileTransfer run` checks in with the backend every 10 seconds, so the UI can show the
-device as online with its version. Pressing **Update** on the Devices tab makes the agent
-pull the latest `main`, rebuild, and restart on the new version.
-
-Install it as a systemd service once, from `agent/build` after registering:
+Clone the repository on the device, then build the agent:
 
 ```sh
-sudo tee /etc/systemd/system/filetransfer-agent.service >/dev/null <<EOF
-[Unit]
-Description=FileTransfer agent
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=$USER
-ExecStart=$PWD/FileTransfer run
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-sudo systemctl daemon-reload
-sudo systemctl enable --now filetransfer-agent
+git clone https://github.com/CSouds/CloudComputingOnHannahMontana.git
+cd CloudComputingOnHannahMontana/agent
+mkdir -p build && cd build
+cmake .. && make
 ```
 
-Use `journalctl -u filetransfer-agent -f` to watch it. Updates run `agent/scripts/update.sh`,
-which needs the clone to be on `main` with no local changes. Devices registered before the
-backend URL was saved need `"backendUrl": "http://<backend-host>:8080"` added to
-`agent/registration.json`.
+Register it, using the host's IP address (`localhost` on the host itself):
 
-## Start the UI
+```sh
+./FileTransfer register http://HOST_IP:8080 "My laptop" --type laptop
+```
 
-With the backend running and a device registered, run from the project root:
+Paste the invitation token when prompted. `--type` is optional and accepts `laptop`,
+`desktop`, or `server`; the UI uses it to pick the device's artwork, and it can't be
+changed later.
+
+On success, the agent saves the backend URL, device ID, group ID, and token in
+`agent/registration.json`. This file is ignored by Git. An existing file prevents
+registering again accidentally; delete it and use a new invitation to re-register.
+
+## 4. Run the agent (each device)
+
+From `agent/build`:
+
+```sh
+./FileTransfer run
+```
+
+It prints `Agent <commit> reporting to <backend URL>` and checks in every 10 seconds, so
+the UI shows the device as online with its version. It stops when its terminal closes; to
+keep it running in the background, use `nohup ./FileTransfer run > agent.log 2>&1 &`.
+Start it again after each reboot.
+
+Devices registered before the backend URL was saved need
+`"backendUrl": "http://HOST_IP:8080"` added to `agent/registration.json`.
+
+## 5. Start the UI (host)
+
+The UI acts as one registered device, so register the host first (step 3), then:
 
 ```sh
 cd ui
 cp .env.example .env.local
 ```
 
-Set `VITE_DEVICE_TOKEN` in `.env.local` to the `deviceToken` from
-`agent/registration.json`, then run `docker compose up -d --build`.
-Open `http://localhost:3000` to see the group's devices. Other devices show offline
-until presence tracking is added. Rebuild after changing `.env.local`;
-use `docker compose stop` from `ui/` to stop the UI.
+Set `VITE_DEVICE_TOKEN` in `.env.local` to the `deviceToken` from the host's
+`agent/registration.json`, then run `docker compose up -d --build`. Open
+`http://localhost:3000`: Home shows the group's devices with live online status, and the
+Devices tab lists each device's version. Rebuild after changing `.env.local`; use
+`docker compose stop` from `ui/` to stop the UI.
+
+## Updating devices
+
+When `main` on GitHub has new commits, the Devices tab shows **Update** next to each
+online device that's behind, and **Up to date** for the rest. Pressing **Update** makes
+that device's agent pull `main`, rebuild, and start again on the new version, usually
+within 20 seconds. The device's clone must be on `main` with no local changes. If the pull
+or build fails, the agent starts again on its current version; check its terminal or
+`agent.log` for the error.
+
+Devices running the agent from before updates restarted themselves stop after their first
+update; run `./FileTransfer run` once by hand.
