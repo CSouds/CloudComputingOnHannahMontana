@@ -70,7 +70,10 @@ export default function DevicesPage() {
                     disabled={button.disabled}
                     onClick={() => update(device.id)}
                   >
-                    {button.label}
+                    <span>{button.label}</span>
+                    <span className="devices-update-sizer" aria-hidden="true">
+                      Up to date
+                    </span>
                   </button>
                 </td>
               </tr>

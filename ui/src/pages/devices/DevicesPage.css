@@ -36,7 +36,11 @@
 }
 
 .devices-update {
+  /* A hidden "Up to date" shares the grid cell, so shorter labels match its width. */
+  display: inline-grid;
+  justify-items: center;
   padding: 6px 14px;
+  white-space: nowrap;
   border: none;
   border-radius: 999px;
   background: var(--accent-base);
@@ -48,4 +52,12 @@
 .devices-update:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.devices-update > span {
+  grid-area: 1 / 1;
+}
+
+.devices-update-sizer {
+  visibility: hidden;
 }
