@@ -1,6 +1,7 @@
 #include "register/register.hpp"
 #include "run/run.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -45,13 +46,17 @@ int main(int argc, char** argv) {
 
     // Preserve an existing identity and confirm success only after the new credentials are saved.
     try {
-        const auto filePath = std::filesystem::path(FILETRANSFER_AGENT_DIR) / "registration.json";
+        const auto* stateLocation = std::getenv("FILETRANSFER_STATE_DIR");
+        const auto stateDir = stateLocation && *stateLocation
+            ? std::filesystem::u8path(stateLocation) : std::filesystem::path(FILETRANSFER_AGENT_DIR);
+        std::filesystem::create_directories(stateDir);
+        const auto filePath = stateDir / "registration.json";
         if (std::filesystem::exists(filePath)) {
-            std::cerr << "Registration details already exist in " << filePath.string() << ".\n";
+            std::cerr << "Registration details already exist in " << filePath.u8string() << ".\n";
             return 1;
         }
         const std::string response = registration.registerDevice(argv[2], argv[3], deviceType, token);
-        registration.saveRegistration(response, argv[2], filePath.string());
+        registration.saveRegistration(response, argv[2], filePath.u8string());
         std::cout << displayName << " has been registered successfully!\n"
                   << "Registration details saved to " << std::filesystem::absolute(filePath).string() << ".\n";
     } catch (const std::exception& error) {

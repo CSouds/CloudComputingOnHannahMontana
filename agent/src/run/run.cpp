@@ -1,6 +1,8 @@
 #include "run.hpp"
 
 #include "api/http.hpp"
+#include "lan/lan.hpp"
+#include "platform/process.hpp"
 #include <nlohmann/json.hpp>
 
 #include <chrono>
@@ -8,7 +10,8 @@
 #include <fstream>
 #include <iostream>
 #include <thread>
-#include <unistd.h>
+#include <cstdlib>
+#include <memory>
 
 namespace {
 // Matches the backend's online window, which allows a few missed beats.
@@ -19,8 +22,12 @@ int runAgent(const std::filesystem::path& agentDir) {
     // Read where the backend is and how to authenticate, as saved by registration.
     std::string backendUrl;
     std::string deviceToken;
+    std::string deviceId;
     try {
-        std::ifstream file(agentDir / "registration.json");
+        const auto* stateLocation = std::getenv("FILETRANSFER_STATE_DIR");
+        const auto stateDir = stateLocation && *stateLocation
+            ? std::filesystem::u8path(stateLocation) : agentDir;
+        std::ifstream file(stateDir / "registration.json");
         if (!file) {
             std::cerr << "Not registered yet: run FileTransfer register first.\n";
             return 1;
@@ -28,11 +35,27 @@ int runAgent(const std::filesystem::path& agentDir) {
         const auto registration = nlohmann::json::parse(file);
         backendUrl = registration.at("backendUrl").get<std::string>();
         deviceToken = registration.at("deviceToken").get<std::string>();
+        deviceId = registration.value("deviceId", "");
     } catch (const std::exception& error) {
         std::cerr << "Could not read registration.json (devices registered before backendUrl was saved need "
                      "\"backendUrl\": \"http://<backend-host>:8080\" added by hand): "
                   << error.what() << '\n';
         return 1;
+    }
+
+    std::unique_ptr<lan::Service> sharing;
+    const auto* lanHost = std::getenv("FILETRANSFER_LAN_HOST");
+    if (lanHost && *lanHost) {
+        try {
+            if (deviceId.empty()) throw std::runtime_error("The saved registration is missing its device ID.");
+            const auto* stateLocation = std::getenv("FILETRANSFER_STATE_DIR");
+            sharing = std::make_unique<lan::Service>(
+                stateLocation && *stateLocation ? std::filesystem::u8path(stateLocation) : agentDir,
+                backendUrl, deviceToken, deviceId);
+        } catch (const std::exception& error) {
+            std::cerr << "Could not start LAN sharing: " << error.what() << '\n';
+            return 1;
+        }
     }
 
     const std::string endpoint = backendUrl + "/devices/heartbeat";
@@ -48,13 +71,20 @@ int runAgent(const std::filesystem::path& agentDir) {
             } else if (nlohmann::json::parse(response.body).value("updateRequested", false)) {
                 // Replace this process with the update script so the binary isn't running while it's rebuilt.
                 // The script starts the rebuilt agent when it finishes.
-                const auto script = (agentDir / "scripts" / "update.sh").string();
+                const auto script = agentDir / "scripts" / "update.sh";
                 std::cout << "Update requested; running " << script << std::endl;
-                ::execl("/bin/sh", "sh", script.c_str(), static_cast<char*>(nullptr));
+                platform::restartWithUpdate(script);
                 std::cerr << "Could not start the update script.\n";
             }
         } catch (const std::exception& error) {
             std::cerr << "Heartbeat failed: " << error.what() << '\n';
+        }
+        if (sharing) {
+            try {
+                sharing->announce();
+            } catch (const std::exception& error) {
+                std::cerr << "LAN announcement failed: " << error.what() << '\n';
+            }
         }
         std::this_thread::sleep_for(heartbeatInterval);
     }

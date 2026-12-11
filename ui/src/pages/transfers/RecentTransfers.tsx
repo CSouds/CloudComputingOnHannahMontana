@@ -1,31 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
-import { getRecentTransfers, type CompletedTransfer } from '../../services/transfers'
+import { completedTransfers, getTransferError, getTransfers, subscribeTransfers } from '../../services/transfers'
 import RecentTransferItem from './RecentTransferItem'
 import './RecentTransfers.css'
 
 // Home previews three completed copies; the history route can display the full service result.
 export default function RecentTransfers({ preview = true }: { preview?: boolean }) {
-  const [items, setItems] = useState<CompletedTransfer[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  // Keep history transport behind the service boundary, including cancellation on navigation.
-  useEffect(() => {
-    const controller = new AbortController()
-    async function loadHistory() {
-      try {
-        const history = await getRecentTransfers(controller.signal)
-        if (!controller.signal.aborted) setItems(history)
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Could not load recent transfers.')
-        }
-      }
-    }
-    void loadHistory()
-    return () => controller.abort()
-  }, [])
+  const snapshot = useSyncExternalStore(subscribeTransfers, getTransfers)
+  const error = useSyncExternalStore(subscribeTransfers, getTransferError)
+  const items = snapshot ? completedTransfers(snapshot) : null
 
   const visibleItems = preview ? items?.slice(0, 3) : items
 
