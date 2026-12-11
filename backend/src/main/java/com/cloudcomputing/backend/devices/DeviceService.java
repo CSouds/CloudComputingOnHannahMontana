@@ -86,7 +86,7 @@ public class DeviceService {
     }
 
     // Resolve a Bearer device token to its active device, or reject it with one generic error.
-    private Device authenticate(String authorization) {
+    Device authenticate(String authorization) {
         String prefix = "Bearer ";
         if (authorization == null || !authorization.startsWith(prefix)) {
             throw new InvalidDeviceTokenException();

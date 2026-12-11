@@ -28,7 +28,12 @@ export default function TransferQueueItem({
   const menuRef = useRef<HTMLDivElement>(null)
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 })
   // Preserve source context until Files can resolve real folder paths from the agent.
-  const sourceUrl = `/files?${createSearchParams({ device: item.source, file: item.name })}`
+  const location = item.sourceLocation
+  const sourceUrl = location
+    ? `/files?${createSearchParams({
+        device: location.device, share: location.share ?? '', path: location.path.split('/').slice(0, -1).join('/'),
+      })}`
+    : '/files'
   const rowRef = useRef<HTMLLIElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLLIElement | null>(null)

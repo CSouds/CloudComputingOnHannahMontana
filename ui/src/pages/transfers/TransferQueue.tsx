@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { startQueuedTransfer, cancelQueuedTransfer, changeQueueOrder, getQueue, type QueuedTransfer } from '../../services/transfers'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { startQueuedTransfer, cancelQueuedTransfer, changeQueueOrder, getTransfers, getTransferError, queuedTransfers, subscribeTransfers, type QueuedTransfer } from '../../services/transfers'
 import TransferQueueItem from './TransferQueueItem'
 import RecentTransfers from './RecentTransfers'
 import './TransferQueue.css'
@@ -15,8 +15,10 @@ interface QueueDrag {
 }
 
 // Display service snapshots so switching from mocks to the agent never changes the rows.
-export default function TransferQueue() {
-  const [items, setItems] = useState<QueuedTransfer[] | null>(null)
+export default function TransferQueue({ preview = true }: { preview?: boolean }) {
+  const snapshot = useSyncExternalStore(subscribeTransfers, getTransfers)
+  const loadError = useSyncExternalStore(subscribeTransfers, getTransferError)
+  const items = snapshot ? queuedTransfers(snapshot) : null
   const [error, setError] = useState<string | null>(null)
   const [isChanging, setIsChanging] = useState(false)
   const [drag, setDrag] = useState<QueueDrag | null>(null)
@@ -27,7 +29,7 @@ export default function TransferQueue() {
   const listRef = useRef<HTMLOListElement>(null)
   const changeInFlight = useRef(false)
   // Home starts with a short preview; expanding reveals the same queue in place.
-  const visibleItems = items ? expanded ? items : items.slice(0, 3) : []
+  const visibleItems = items ? expanded || !preview ? items : items.slice(0, 3) : []
   const hiddenCount = (items?.length ?? 0) - visibleItems.length
 
   // Discard the preview order on canceled or outside drops without changing the service queue.
@@ -135,25 +137,6 @@ export default function TransferQueue() {
     clearDrag()
   }
 
-  // Load through the asynchronous contract now so a later HTTP implementation needs no UI rewrite.
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadQueue() {
-      try {
-        const queue = await getQueue(controller.signal)
-        if (!controller.signal.aborted) setItems(queue)
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Could not load the transfer queue.')
-        }
-      }
-    }
-
-    void loadQueue()
-    return () => controller.abort()
-  }, [])
-
   // Wait for each accepted change so slower responses cannot overwrite a newer queue order.
   async function updateQueue(change: () => Promise<QueuedTransfer[]>) {
     if (changeInFlight.current) return
@@ -161,7 +144,7 @@ export default function TransferQueue() {
     setIsChanging(true)
     setError(null)
     try {
-      setItems(await change())
+      await change()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update the transfer queue.')
     } finally {
@@ -171,7 +154,7 @@ export default function TransferQueue() {
   }
 
   // An idle queue gives Home room for recent copies, or a small invitation to start one.
-  if (items?.length === 0) return <RecentTransfers />
+  if (items?.length === 0) return preview ? <RecentTransfers /> : <p>No transfers queued.</p>
 
   return (
     <section className="transfer-queue" aria-label="Transfer queue" aria-busy={isChanging}>
@@ -182,9 +165,9 @@ export default function TransferQueue() {
           {items !== null && `${items.length} queued`}
         </span>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {(error ?? loadError) && <p role="alert">{error ?? loadError}</p>}
       {items === null ? (
-        !error && <p className="transfer-queue-empty" role="status">Loading queue…</p>
+        !error && !loadError && <p className="transfer-queue-empty" role="status">Loading queue…</p>
       ) : (
         <>
         <ol
@@ -213,7 +196,7 @@ export default function TransferQueue() {
           ))}
         </ol>
         {/* Reveal remaining files on Home instead of navigating away from the queue. */}
-        {items.length > 3 && (
+        {preview && items.length > 3 && (
           <button
             type="button"
             className="transfer-queue-show-more"

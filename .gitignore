@@ -131,3 +131,6 @@ target/
 
 # Device credentials belong to the local installation and must not be committed.
 registration.json
+
+# Local LAN share and queue state.
+/agent/lan-state/
