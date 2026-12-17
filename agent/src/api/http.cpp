@@ -2,7 +2,7 @@
 
 #include <curl/curl.h>
 
-#include <fstream>
+#include <exception>
 #include <memory>
 #include <stdexcept>
 
@@ -77,23 +77,29 @@ HttpResponse postJson(const std::string& url, const std::string& body, const std
 }
 
 void download(const std::string& url, const std::string& token,
-              const std::filesystem::path& destination,
+              const std::function<void(std::string_view)>& consume,
               const std::function<bool(long long, long long)>& progress) {
     initializeCurl();
-    std::ofstream output(destination, std::ios::binary);
-    if (!output) throw std::runtime_error("Could not open the destination for writing.");
-
     std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
     const auto header = "Authorization: Bearer " + token;
     std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(
         curl_slist_append(nullptr, header.c_str()), curl_slist_free_all);
     if (!curl || !headers) throw std::runtime_error("Could not create the download request.");
 
+    // Preserve errors from the file or folder writer without unwinding through libcurl.
+    struct Writer {
+        const std::function<void(std::string_view)>& consume;
+        std::exception_ptr error;
+    } writer{consume, nullptr};
     const auto write = +[](char* data, std::size_t size, std::size_t count, void* context) -> std::size_t {
-        auto& stream = *static_cast<std::ofstream*>(context);
-        const auto length = size * count;
-        stream.write(data, static_cast<std::streamsize>(length));
-        return stream ? length : 0;
+        auto& writer = *static_cast<Writer*>(context);
+        try {
+            writer.consume({data, size * count});
+            return size * count;
+        } catch (...) {
+            writer.error = std::current_exception();
+            return 0;
+        }
     };
     const auto report = +[](void* context, curl_off_t total, curl_off_t received, curl_off_t, curl_off_t) -> int {
         const auto& callback = *static_cast<const std::function<bool(long long, long long)>*>(context);
@@ -113,16 +119,14 @@ void download(const std::string& url, const std::string& token,
     curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write);
-    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &output);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &writer);
     curl_easy_setopt(curl.get(), CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl.get(), CURLOPT_XFERINFOFUNCTION, report);
     curl_easy_setopt(curl.get(), CURLOPT_XFERINFODATA, &progress);
     const auto result = curl_easy_perform(curl.get());
     long status = 0;
     curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
-    output.close();
-    if (!output || result == CURLE_WRITE_ERROR)
-        throw std::runtime_error("Could not write the file. Check available disk space and permissions.");
+    if (writer.error) std::rethrow_exception(writer.error);
     if (status >= 400) throw std::runtime_error("The source refused the file (HTTP " + std::to_string(status) + ").");
     if (result != CURLE_OK) throw std::runtime_error(curl_easy_strerror(result));
     if (status != 200) throw std::runtime_error("The source returned an unexpected response.");

@@ -1,13 +1,35 @@
 #include "files.hpp"
 
+#include <system_error>
+
 #ifdef _WIN32
 #include <windows.h>
 #include <sddl.h>
 #else
 #include <cerrno>
+#include <stdio.h>
 #include <fcntl.h>
 #include <unistd.h>
 #endif
+
+bool platform::moveNewDirectory(const std::filesystem::path& source, const std::filesystem::path& target) {
+#ifdef _WIN32
+    if (::MoveFileW(source.c_str(), target.c_str())) return true;
+    const auto error = ::GetLastError();
+    if (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS) return false;
+    throw std::system_error(error, std::system_category(), "Could not publish the folder");
+#elif defined(__APPLE__) || defined(__linux__)
+#ifdef __APPLE__
+    if (::renamex_np(source.c_str(), target.c_str(), RENAME_EXCL) == 0) return true;
+#else
+    if (::renameat2(AT_FDCWD, source.c_str(), AT_FDCWD, target.c_str(), RENAME_NOREPLACE) == 0) return true;
+#endif
+    if (errno == EEXIST || errno == ENOTEMPTY) return false;
+    throw std::system_error(errno, std::generic_category(), "Could not publish the folder");
+#else
+    throw std::runtime_error("Exclusive directory moves are unavailable on this platform.");
+#endif
+}
 
 platform::SaveResult platform::writeNewPrivateFile(const std::filesystem::path& path,
                                                     std::string_view contents) {

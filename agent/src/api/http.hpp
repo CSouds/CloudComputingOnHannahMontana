@@ -1,6 +1,6 @@
 #pragma once
 
-#include <filesystem>
+#include <string_view>
 #include <functional>
 #include <string>
 
@@ -18,7 +18,7 @@ HttpResponse postJson(const std::string& url, const std::string& body, const std
                       bool direct = false);
 
 void download(const std::string& url, const std::string& token,
-              const std::filesystem::path& destination,
+              const std::function<void(std::string_view)>& consume,
               const std::function<bool(long long, long long)>& progress);
 
 } // namespace api

@@ -1,4 +1,5 @@
 #include "shares.hpp"
+#include "platform/files.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -7,9 +8,6 @@
 namespace fs = std::filesystem;
 
 namespace lan {
-namespace {
-
-constexpr auto stagingPrefix = ".cross-device-copy-";
 
 fs::path safeRelative(const std::string& value) {
     if (value.empty()) return {};
@@ -30,6 +28,8 @@ fs::path safeRelative(const std::string& value) {
         begin = separator + 1;
     }
 }
+
+namespace {
 
 std::string newId() {
     std::random_device random;
@@ -73,9 +73,7 @@ Json Shares::list(bool local) {
     return shares;
 }
 
-Json Shares::add(const Json& request) {
-    std::lock_guard lock(mutex);
-    auto shares = loadJson(settings, Json::array());
+static void addShare(Json& shares, const Json& request) {
     const auto name = request.at("name").get<std::string>();
     if (name.empty() || name.size() > 128 || safeRelative(name) != fs::u8path(name) ||
             name.find('/') != std::string::npos) {
@@ -93,19 +91,35 @@ Json Shares::add(const Json& request) {
     }
     shares.push_back({{"id", newId()}, {"name", name}, {"directory", directory},
         {"writable", request.value("writable", false)}});
-    saveJson(settings, shares);
-    return shares;
+}
+
+Json Shares::add(const Json& request) {
+    return change({{"add", Json::array({request})}, {"remove", Json::array()}, {"update", Json::array()}});
 }
 
 Json Shares::remove(const Json& request) {
+    return change({{"add", Json::array()}, {"remove", Json::array({request.at("id")})}, {"update", Json::array()}});
+}
+
+// Apply one picker save atomically. Keep IDs and names stable for existing shares.
+Json Shares::change(const Json& request) {
     std::lock_guard lock(mutex);
     auto shares = loadJson(settings, Json::array());
-    const auto id = request.at("id");
-    const auto share = std::find_if(shares.begin(), shares.end(), [&](const Json& entry) {
-        return entry.at("id") == id;
-    });
-    if (share == shares.end()) throw Failure(404, "Share not found.");
-    shares.erase(share);
+    const auto find = [&](const Json& id) {
+        const auto entry = std::find_if(shares.begin(), shares.end(), [&](const Json& share) {
+            return share.at("id") == id;
+        });
+        if (entry == shares.end()) throw Failure(404, "Share no longer exists. Reopen this device.");
+        return entry;
+    };
+    for (const auto* key : {"add", "remove", "update"}) {
+        if (!request.at(key).is_array()) throw Failure(400, "Expected a list of share changes.");
+    }
+    for (const auto& id : request.at("remove")) shares.erase(find(id));
+    for (const auto& item : request.at("update")) {
+        (*find(item.at("id")))["writable"] = item.at("writable").get<bool>();
+    }
+    for (const auto& item : request.at("add")) addShare(shares, item);
     saveJson(settings, shares);
     return shares;
 }
@@ -177,10 +191,16 @@ fs::path IncomingFile::stagingPath() const {
 
 std::string IncomingFile::publish(const std::string& name) {
     const auto original = safeRelative(name);
-    const auto stem = original.stem().u8string();
-    const auto extension = original.extension().u8string();
+    if (original.empty() || original.has_parent_path()) throw Failure(400, "Invalid copy name.");
+    const bool folder = fs::is_directory(stagingPath());
+    const auto stem = folder ? name : original.stem().u8string();
+    const auto extension = folder ? std::string() : original.extension().u8string();
     for (int copy = 0; copy < 10000; ++copy) {
         const auto candidate = copy == 0 ? name : stem + " (" + std::to_string(copy) + ")" + extension;
+        if (folder) {
+            if (platform::moveNewDirectory(stagingPath(), directory / fs::u8path(candidate))) return candidate;
+            continue;
+        }
         std::error_code error;
         // Creating a hard link publishes the completed file atomically and never replaces an entry.
         fs::create_hard_link(stagingPath(), directory / fs::u8path(candidate), error);

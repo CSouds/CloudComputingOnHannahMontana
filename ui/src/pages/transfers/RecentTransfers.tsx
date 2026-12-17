@@ -11,6 +11,10 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
   const error = useSyncExternalStore(subscribeTransfers, getTransferError)
   const items = snapshot ? completedTransfers(snapshot) : null
 
+  if (!items?.length && (error || snapshot?.jobs.length || snapshot?.paused)) {
+    return preview && error ? <p role="alert">{error}</p> : null
+  }
+
   const visibleItems = preview ? items?.slice(0, 3) : items
 
   return (
@@ -29,7 +33,7 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
               </Link>
             )}
           </div>
-          {error && <p role="alert">{error}</p>}
+          {preview && error && <p role="alert">{error}</p>}
           {!items && !error && <p className="recent-transfers-empty" role="status">Loading recent transfers…</p>}
           {visibleItems && (
             <ul className="recent-transfers-list">

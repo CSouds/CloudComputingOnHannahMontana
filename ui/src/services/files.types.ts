@@ -1,3 +1,10 @@
+export interface FileClipboard {
+  deviceId: string
+  deviceName: string
+  location: string[]
+  items: (FileEntry & { shareId: string; sourcePath: string })[]
+}
+
 // One row in a device's shared directory, as the Files page lists it.
 export interface FileEntry {
   name: string

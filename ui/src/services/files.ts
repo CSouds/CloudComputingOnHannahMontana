@@ -28,19 +28,34 @@ function uniqueName(path: string, taken: Set<string>) {
   return name
 }
 
-// Make this device share exactly `paths`: unshare folders that were deselected, share new ones.
-// New shares are named after their folder and accept incoming files only when `writable` is set.
-export async function setSharedFolders(current: Share[], paths: string[], writable: boolean): Promise<Share[]> {
-  let shares = current
+// A missing path means unshared. A selected path can independently allow pastes.
+export function shareSelection(shares: Share[]) {
+  const selection = new Map<string, boolean>()
+  for (const share of shares) {
+    if (share.directory) selection.set(share.directory, share.writable)
+  }
+  return selection
+}
+
+export function setSharedFolders(current: Share[], selected: Map<string, boolean>) {
+  const previous = shareSelection(current)
+  const taken = new Set<string>()
+  const remove: string[] = []
+  const update: { id: string; writable: boolean }[] = []
+  const add = []
   for (const share of current) {
-    if (!share.directory || !paths.includes(share.directory)) shares = await localAgent<Share[]>('unshare', { id: share.id })
+    if (!share.directory) continue
+    const writable = selected.get(share.directory)
+    if (writable === undefined) remove.push(share.id)
+    else {
+      taken.add(share.name)
+      if (writable !== share.writable) update.push({ id: share.id, writable })
+    }
   }
-  const taken = new Set(shares.map((share) => share.name))
-  for (const path of paths) {
-    if (shares.some((share) => share.directory === path)) continue
-    shares = await localAgent<Share[]>('share', { name: uniqueName(path, taken), directory: path, writable })
+  for (const [directory, writable] of selected) {
+    if (!previous.has(directory)) add.push({ name: uniqueName(directory, taken), directory, writable })
   }
-  return shares
+  return localAgent<Share[]>('shares/change', { add, remove, update })
 }
 
 // Entries inside one share on a device; folders first, then files, each alphabetical.

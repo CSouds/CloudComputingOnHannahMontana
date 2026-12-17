@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowUp, Copy, CornerLeftUp, File as FileIcon, FolderPlus, X } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { ArrowLeft, ArrowUp, Copy, CornerLeftUp, FolderPlus, X } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { getDeviceShares, listSharedDirectory, type FileEntry, type Share } from '../../services/files'
 import { localAgent } from '../../services/lan'
-import { queueCopy } from '../../services/transfers'
+import type { FileClipboard } from '../../services/files.types'
+import { copyItem, getTransfers, getTransferError, subscribeTransfers } from '../../services/transfers'
 import { useGroupDevices } from '../../services/useGroupDevices'
 import getTransferIcon from '../transfers/getTransferIcon'
 import { extensionOf, fileTypeLabel, formatBytes } from './fileInfo'
@@ -24,14 +25,6 @@ interface Row {
   sizeBytes: number | null
   typeLabel: string
   offline?: boolean
-}
-
-interface Clipboard {
-  deviceId: string
-  deviceName: string
-  share: Share
-  path: string[]
-  files: { name: string; sizeBytes: number }[]
 }
 
 interface Listing {
@@ -61,7 +54,10 @@ export default function FilesPage() {
   const [backStack, setBackStack] = useState<Place[]>([])
   const [listing, setListing] = useState<Listing | null>(null)
   const [selected, setSelected] = useState<string[]>([])
-  const [clipboard, setClipboard] = useState<Clipboard | null>(null)
+  const [clipboard, setClipboard] = useOutletContext<[FileClipboard | null, (next: FileClipboard | null) => void]>()
+  const transfers = useSyncExternalStore(subscribeTransfers, getTransfers)
+  const transferError = useSyncExternalStore(subscribeTransfers, getTransferError)
+  const [batch, setBatch] = useState<{ destination: string; ids: string[] } | null>(null)
   const [notice, setNotice] = useState<ReactNode>(null)
   const [folderName, setFolderName] = useState<string | null>(null) // null while the new-folder field is closed
   const [pending, setPending] = useState(false)
@@ -72,22 +68,47 @@ export default function FilesPage() {
   const currentDevice = devices?.find((device) => device.id === place.deviceId)
   const online = currentDevice?.online ?? false
   const key = placeKey(place)
-  const requestedDevice = params.get('device')
-  const requestedFile = params.get('file')
+  const relativePath = place.path.join('/')
+  const copiesHere = transfers?.jobs.filter((job) => {
+    const target = job.destinationLocation
+    return job.state === 'completed' && target && target.device === place.deviceId
+      && target.share === place.share?.id && target.path === relativePath
+  }).length
+  const jobs = batch?.destination === key ? transfers?.jobs.filter((job) => batch.ids.includes(job.id)) ?? [] : []
+  const completed = jobs.filter((job) => job.state === 'completed')
+  const inProgress = jobs.some((job) => job.state === 'active' || job.state === 'queued')
+  const problem = jobs.find((job) => job.state === 'failed' || job.state === 'canceled')
+  const destinationId = params.get('deviceId')
+  const shareId = params.get('shareId')
+  const destinationPath = params.get('path') ?? ''
 
-  // "Show source in Files" links name a device; open it once the device list is known.
+  // Resolve the current share by ID so renamed devices and permission changes are respected.
   useEffect(() => {
-    if (openedRequest.current || !devices || !requestedDevice) return
-    openedRequest.current = true
-    const match = devices.find((device) => device.displayName === requestedDevice)
-    if (!match) {
-      setNotice(`${requestedDevice} is no longer in this group.`)
+    if (!destinationId || !shareId || !devices || openedRequest.current) return
+    const match = devices.find((device) => device.id === destinationId)
+    if (!match?.online) {
+      setNotice('The destination is offline or no longer in this group.')
+      openedRequest.current = true
       return
     }
-    setPlace(deviceRoot(match.id))
-    if (requestedFile) setNotice(`Open ${match.displayName}'s shared folders to find ${requestedFile}.`)
-  }, [devices, requestedDevice, requestedFile])
+    const controller = new AbortController()
+    getDeviceShares(destinationId, controller.signal)
+      .then((shares) => {
+        if (controller.signal.aborted || openedRequest.current) return
+        openedRequest.current = true
+        const share = shares.find((item) => item.id === shareId)
+        if (share) setPlace({ deviceId: destinationId, share, path: destinationPath.split('/').filter(Boolean) })
+        else setNotice('The destination folder is no longer shared.')
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || openedRequest.current) return
+        openedRequest.current = true
+        setNotice(err instanceof Error ? err.message : 'Could not open the destination.')
+      })
+    return () => controller.abort()
+  }, [destinationId, shareId, destinationPath, devices])
 
+  const shareRefresh = !place.share && clipboard ? devices : null
   useEffect(() => {
     if (place.deviceId === null || !online) return
     const controller = new AbortController()
@@ -96,7 +117,7 @@ export default function FilesPage() {
       : getDeviceShares(place.deviceId, controller.signal).then((shares): Listing => ({
         key,
         shares,
-        entries: shares.map((share) => ({ name: share.name, kind: 'folder', sizeBytes: null })),
+        entries: [],
       }))
     request
       .then((next) => {
@@ -107,7 +128,29 @@ export default function FilesPage() {
         setListing({ key, entries: [], error: err instanceof Error ? err.message : 'Could not list this folder.' })
       })
     return () => controller.abort()
-  }, [place, key, online, refresh])
+  }, [place, key, online, refresh, copiesHere, shareRefresh])
+
+  // While choosing a destination, pick up permission changes from the owner
+  // on the next device refresh, even if this folder is already open.
+  useEffect(() => {
+    const { deviceId, share } = place
+    if (!online || !deviceId || !share || !clipboard || clipboard.deviceId === deviceId) return
+    const controller = new AbortController()
+    getDeviceShares(deviceId, controller.signal).then((shares) => {
+      if (controller.signal.aborted) return
+      const updated = shares.find((item) => item.id === share.id)
+      if (!updated) {
+        setPlace(deviceRoot(deviceId))
+        setNotice('This folder is no longer shared.')
+      } else if (updated.writable !== share.writable) {
+        setPlace({ ...place, share: updated })
+        if (!updated.writable) setFolderName(null)
+      }
+    }).catch(() => {
+      // A transient refresh failure leaves the existing listing in place.
+    })
+    return () => controller.abort()
+  }, [clipboard, devices, online, place])
 
   const atRoot = place.deviceId === null
   const parent = parentOf(place)
@@ -156,15 +199,18 @@ export default function FilesPage() {
   }
 
   const selectedRows = rows.filter((row) => selected.includes(row.key))
-  const canCopy = selectedRows.some((row) => row.kind === 'file')
-  // Files can only be pasted into a writable shared folder on another device that is awake.
-  const writable = place.share?.writable ?? false
+  const canCopy = !atRoot && selectedRows.length > 0
+  // Items can only be pasted into a writable shared folder on another device that is awake.
+  const writable = !!place.share?.writable && !!currentListing && !currentListing.error
   const canPaste = clipboard !== null && writable && online && clipboard.deviceId !== place.deviceId
   const pasteHint = !clipboard || canPaste ? undefined
     : clipboard.deviceId === place.deviceId ? 'Open a shared folder on a different device to paste into it'
       : 'Open a writable shared folder on an online device to paste into it'
 
+  const ClipboardIcon = clipboard && getTransferIcon(clipboard.items[0].name, clipboard.items[0].kind)
+
   function navigate(next: Place) {
+    openedRequest.current = true
     setBackStack((stack) => [...stack, place])
     setPlace(next)
     setSelected([])
@@ -203,47 +249,50 @@ export default function FilesPage() {
   }
 
   function copySelection() {
-    const files = selectedRows.filter((row) => row.kind === 'file')
-    if (place.deviceId === null || !place.share || !currentDevice || files.length === 0) {
-      setNotice("Select one or more files to copy. Folders can't be copied yet.")
-      return
-    }
+    if (!currentDevice || !canCopy) return
+    const share = place.share
     setClipboard({
-      deviceId: place.deviceId,
+      deviceId: currentDevice.id,
       deviceName: currentDevice.displayName,
-      share: place.share,
-      path: place.path,
-      files: files.map((row) => ({ name: row.name, sizeBytes: row.sizeBytes ?? 0 })),
+      location: [currentDevice.displayName, ...(share ? [share.name, ...place.path] : [])],
+      items: selectedRows.map(({ key, name, sizeBytes, kind }) => ({
+        name, sizeBytes, kind,
+        shareId: share?.id ?? key,
+        // A share itself is a folder. Its display name isn't a path inside it.
+        sourcePath: share ? [...place.path, name].join('/') : '.',
+      })),
     })
     setNotice(null)
+    setBatch(null)
   }
 
-  // Pasting queues the transfer; copying alone never moves any bytes.
   async function paste() {
-    if (!clipboard || !currentDevice || !place.share || !canPaste) return
+    if (pending || !clipboard || !currentDevice || !place.share || !canPaste) return
     setPending(true)
+    setNotice(null)
+    const ids: string[] = []
     try {
-      for (const file of clipboard.files) {
-        await queueCopy({
+      for (const item of clipboard.items) {
+        const id = await copyItem({
+          name: item.name,
+          folder: item.kind === 'folder',
           source: clipboard.deviceName,
           destination: currentDevice.displayName,
-          size: file.sizeBytes,
+          size: item.sizeBytes ?? 0,
           operation: {
             source: clipboard.deviceId,
-            sourceShare: clipboard.share.id,
-            sourcePath: [...clipboard.path, file.name].join('/'),
+            sourceShare: item.shareId,
+            sourcePath: item.sourcePath,
             destination: currentDevice.id,
             destinationShare: place.share.id,
             destinationPath: place.path.join('/'),
           },
         })
+        ids.push(id)
+        setBatch({ destination: key, ids: [...ids] })
       }
-      const count = clipboard.files.length
-      setNotice(
-        <>Queued {count} {count === 1 ? 'file' : 'files'} for {currentDevice.displayName}. <Link to="/transfers">View queue</Link></>,
-      )
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Could not queue the transfer.')
+      setNotice(err instanceof Error ? err.message : 'Could not start the copy.')
     } finally {
       setPending(false)
     }
@@ -368,15 +417,18 @@ export default function FilesPage() {
         </form>
       )}
 
-      {clipboard && (
+      {clipboard && ClipboardIcon && (
         <div className="files-clipboard">
-          <FileIcon size={28} strokeWidth={1.5} aria-hidden="true" />
+          <ClipboardIcon size={28} strokeWidth={1.5} aria-hidden="true" />
           <div className="files-clipboard-text">
             <strong>
-              {clipboard.files.length} {clipboard.files.length === 1 ? 'file' : 'files'} copied · {clipboard.files[0].name}
-              {clipboard.files.length > 1 ? ` and ${clipboard.files.length - 1} more` : ''}
+              {clipboard.items[0].name}
+              {clipboard.items.length > 1 && ' and ' + (clipboard.items.length - 1) + ' more'}
             </strong>
-            <span>From {[clipboard.deviceName, clipboard.share.name, ...clipboard.path].join(' / ')}</span>
+            <span>Copied from {clipboard.location.join(' / ')}</span>
+            {place.share && !place.share.writable && place.deviceId !== clipboard.deviceId && (
+              <span>Read-only. Enable Allow paste on {currentDevice?.displayName} in Devices.</span>
+            )}
           </div>
           <button
             type="button"
@@ -387,13 +439,22 @@ export default function FilesPage() {
           >
             Paste here
           </button>
-          <button type="button" className="files-icon-button" onClick={() => setClipboard(null)} aria-label="Clear copied files" title="Clear">
+          <button type="button" className="files-icon-button" onClick={() => setClipboard(null)} aria-label="Clear copied items" title="Clear">
             <X size={20} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {notice && <p className="files-notice" role="status">{notice}</p>}
+      <p className="files-notice" role="status">
+        {notice ?? (jobs.length > 0 && (
+          problem ? <>{problem.error || 'Copy canceled.'} <Link to="/transfers">View transfers</Link></>
+          : inProgress && transferError ? transferError
+          : inProgress && transfers?.paused ? <Link to="/transfers">Transfers paused. Resume transfers</Link>
+          : inProgress || pending ? <>Copying… <Link to="/transfers">View progress</Link></>
+          : completed.length === 1 ? <>Saved as {completed[0].savedAs ?? completed[0].name}</>
+          : <>Copied {completed.length} items.</>
+        ))}
+      </p>
 
       {/* Keyboard shortcuts work while the list has focus; clicking a row focuses it. */}
       <div

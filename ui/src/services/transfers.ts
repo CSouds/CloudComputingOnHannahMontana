@@ -1,6 +1,6 @@
 import { formatBytes, localAgent, type ShareLocation } from './lan'
-import type { CompletedTransfer, QueuedTransfer } from './transfers.types'
-export type { CompletedTransfer, QueuedTransfer } from './transfers.types'
+import type { CompletedTransfer, TransferFile } from './transfers.types'
+export type { CompletedTransfer, TransferFile } from './transfers.types'
 
 export interface TransferJob {
   id: string
@@ -8,10 +8,12 @@ export interface TransferJob {
   source: string
   destination: string
   sourceLocation: ShareLocation
+  destinationLocation?: ShareLocation
   state: 'queued' | 'active' | 'completed' | 'failed' | 'canceled'
   received: number
   total: number
   completedAt?: number
+  folder?: boolean
   savedAs?: string
   error?: string
 }
@@ -22,6 +24,8 @@ interface TransferSnapshot {
 }
 
 export interface CopyRequest {
+  name: string
+  folder: boolean
   source: string
   destination: string
   size: number
@@ -86,15 +90,12 @@ export const getTransferError = () => error
 export const getActiveTransfer = () => snapshot?.jobs.find((job) => job.state === 'active') ?? null
 export const subscribeActiveTransfer = subscribeTransfers
 
-function file(job: TransferJob): QueuedTransfer {
+function file(job: TransferJob): TransferFile {
   return {
-    id: job.id, name: job.savedAs ?? job.name, type: 'file', size: formatBytes(job.total),
+    id: job.id, name: job.savedAs ?? job.name, type: job.folder ? 'folder' : 'file', size: formatBytes(job.total),
     source: job.source, destination: job.destination, sourceLocation: job.sourceLocation,
+    destinationLocation: job.destinationLocation,
   }
-}
-
-export function queuedTransfers(state: TransferSnapshot): QueuedTransfer[] {
-  return state.jobs.filter((job) => job.state === 'queued').map(file)
 }
 
 export function completedTransfers(state: TransferSnapshot): CompletedTransfer[] {
@@ -109,12 +110,16 @@ async function mutate(route: string, body: object) {
   const next = await localAgent<TransferSnapshot>(route, body)
   version++
   accept(next)
-  return queuedTransfers(next)
+  return next
 }
 
-export const queueCopy = (job: CopyRequest) => mutate('enqueue', job)
-export const startQueuedTransfer = (id: string) => mutate('command', { action: 'start', id })
-export const cancelQueuedTransfer = (id: string) => mutate('command', { action: 'cancel', id })
-export const changeQueueOrder = (id: string, target: string) => mutate('command', { action: 'reorder', id, target })
-export const pauseQueue = (paused: boolean) => mutate('command', { action: 'pause', paused })
+export async function copyItem(job: CopyRequest) {
+  // The controller appends the new job to its response under the same lock.
+  const next = await mutate('enqueue', job)
+  return next.jobs[next.jobs.length - 1].id
+}
+
+export const copyNext = (id: string) => mutate('command', { action: 'start', id })
+export const cancelCopy = (id: string) => mutate('command', { action: 'cancel', id })
+export const pauseTransfers = (paused: boolean) => mutate('command', { action: 'pause', paused })
 export const retryTransfer = (id: string) => mutate('command', { action: 'retry', id })

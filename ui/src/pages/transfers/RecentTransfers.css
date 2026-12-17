@@ -1,4 +1,3 @@
-/* Fill the same Home region as the queue when there are no waiting transfers. */
 .recent-transfers {
   width: 100%;
   margin-top: 48px;
@@ -39,7 +38,6 @@
   padding: 0;
 }
 
-/* Match queue row spacing so completed files have the same visual weight as waiting files. */
 .recent-transfer-item {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 100px 22px auto;
