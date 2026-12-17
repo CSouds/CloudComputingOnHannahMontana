@@ -2,6 +2,7 @@
 
 #include "api/http.hpp"
 #include "shares.hpp"
+#include "folders.hpp"
 #include "transfers.hpp"
 
 #include <httplib.h>
@@ -236,6 +237,9 @@ private:
         });
 
         route(local, "/local/shares", [this](const auto&, auto& out) { reply(out, shares.list(true)); });
+        route(local, "/local/shares/change", [this](const auto& req, auto& out) {
+            reply(out, shares.change(parseBody(req)));
+        });
         route(local, "/local/share", [this](const auto& req, auto& out) {
             reply(out, shares.add(parseBody(req)));
         });
@@ -272,6 +276,28 @@ private:
             const auto token = requestToken(req);
             reply(out, receiver.start(token, verify(token, "copy", "destination")));
         });
+        route(peer, "/peer/copy-folder", [this](const auto& req, auto& out) {
+            const auto token = requestToken(req);
+            auto grant = verify(token, "copy", "destination");
+            grant["folder"] = true;
+            reply(out, receiver.start(token, grant));
+        });
+        route(peer, "/peer/folder", [this](const auto& req, auto& out) {
+            const auto grant = verify(requestToken(req), "copy", "source");
+            out.set_chunked_content_provider("application/octet-stream",
+                [this, op = grant.at("operation")](std::size_t, httplib::DataSink& sink) {
+                    try {
+                        streamFolder(shares, op, [&](std::string_view data) {
+                            if (!sink.write(data.data(), data.size())) throw Failure(500, "Folder stream closed.");
+                        });
+                        sink.done();
+                        return true;
+                    } catch (const std::exception& error) {
+                        std::cerr << "Folder transfer: " << error.what() << '\n';
+                        return false;
+                    }
+                });
+        }, true);
         route(peer, "/peer/status", [this](const auto& req, auto& out) {
             reply(out, receiver.status(requestToken(req), false));
         });

@@ -1,4 +1,5 @@
 #include "transfers.hpp"
+#include "folders.hpp"
 
 #include "api/http.hpp"
 
@@ -60,18 +61,38 @@ void Receiver::receive(const std::shared_ptr<Job>& job, const std::string& token
             operation.at("destinationPath"), true);
         if (!std::filesystem::is_directory(destination)) throw Failure(404, "Destination folder not found.");
         IncomingFile incoming(destination);
-        api::download(grant.at("sourceUrl").get<std::string>() + "/peer/read", token,
-            incoming.stagingPath(), [&](long long received, long long total) {
+        const auto source = grant.at("sourceUrl").get<std::string>() + "/peer/";
+        std::string name;
+        if (grant.value("folder", false)) {
+            FolderWriter folder(incoming.stagingPath());
+            api::download(source + "folder", token, [&](std::string_view chunk) {
+                folder.consume(chunk);
+                job->received = folder.bytes();
+            }, [&](long long, long long) { return !job->cancel; });
+            name = folder.finish();
+            job->total = folder.bytes();
+        } else {
+            name = filename(operation.at("sourcePath"));
+            std::ofstream output(incoming.stagingPath(), std::ios::binary);
+            if (!output) throw Failure(500, "Could not open the destination for writing.");
+            api::download(source + "read", token, [&](std::string_view chunk) {
+                if (!output.write(chunk.data(), chunk.size())) throw Failure(500, "Could not write the file. Check disk space.");
+            }, [&](long long received, long long total) {
                 job->received = received;
                 job->total = total;
                 return !job->cancel;
             });
+            output.close();
+            if (!output) throw Failure(500, "Could not finish saving the file.");
+        }
 
         std::lock_guard lock(job->mutex);
         if (job->cancel) {
             job->result = {{"state", "canceled"}};
         } else {
-            const auto name = incoming.publish(filename(operation.at("sourcePath")));
+            if (shares.resolve(operation.at("destinationShare"), operation.at("destinationPath"), true) != destination)
+                throw Failure(409, "The destination changed during the copy.");
+            name = incoming.publish(name);
             job->result = {{"state", "completed"}, {"savedAs", name}};
         }
     } catch (const std::filesystem::filesystem_error& error) {
@@ -117,6 +138,8 @@ Json Queue::publicState() const {
         const auto& operation = job.at("operation");
         job["sourceLocation"] = {{"device", operation.at("source")},
             {"share", operation.at("sourceShare")}, {"path", operation.at("sourcePath")}};
+        job["destinationLocation"] = {{"device", operation.at("destination")},
+            {"share", operation.at("destinationShare")}, {"path", operation.at("destinationPath")}};
         job.erase("operation");
         job.erase("cancel");
     }
@@ -139,14 +162,16 @@ Json Queue::snapshot() {
 Json Queue::enqueue(const Json& job) {
     std::lock_guard lock(mutex);
     auto operation = job.at("operation");
-    const auto name = filename(operation.at("sourcePath"));
+    const bool folder = job.value("folder", false);
+    const auto name = folder && operation.at("sourcePath") == "."
+        ? filename(job.at("name")) : filename(operation.at("sourcePath"));
     operation["kind"] = "copy";
     if (operation.at("source") == operation.at("destination"))
         throw Failure(400, "Choose a different destination device.");
 
     auto id = state.at("nextId").get<long long>();
     state["nextId"] = id + 1;
-    state["jobs"].push_back({{"id", std::to_string(id)}, {"name", name}, {"operation", operation},
+    state["jobs"].push_back({{"id", std::to_string(id)}, {"name", name}, {"folder", folder}, {"operation", operation},
         {"source", job.at("source")}, {"destination", job.at("destination")},
         {"state", "queued"}, {"received", 0}, {"total", job.at("size").get<unsigned long long>()}});
     save();
@@ -232,13 +257,14 @@ void Queue::transfer(const Json& job) {
         const auto grant = request("/lan/grants", job.at("operation"), "");
         const auto endpoint = grant.at("destinationUrl").get<std::string>() + "/peer/";
         const auto token = grant.at("token").get<std::string>();
+        const auto copyUrl = endpoint + (job.value("folder", false) ? "copy-folder" : "copy");
         try {
-            request(endpoint + "copy", Json::object(), token);
+            request(copyUrl, Json::object(), token);
         } catch (const Failure&) {
             throw;
         } catch (const std::exception&) {
             // A lost response can be retried with the same grant without creating a second copy.
-            request(endpoint + "copy", Json::object(), token);
+            request(copyUrl, Json::object(), token);
         }
 
         int missed = 0;

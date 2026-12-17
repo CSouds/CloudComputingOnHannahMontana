@@ -9,10 +9,8 @@ export interface TransferFile {
   source: string
   destination: string
   sourceLocation?: ShareLocation
+  destinationLocation?: ShareLocation
 }
-
-// Waiting and completed transfers use the same file details, with completion recorded for history.
-export type QueuedTransfer = TransferFile
 
 export interface CompletedTransfer extends TransferFile {
   completedAt: string

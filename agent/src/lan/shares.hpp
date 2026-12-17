@@ -8,6 +8,7 @@
 namespace lan {
 
 using Json = nlohmann::json;
+inline constexpr auto stagingPrefix = ".cross-device-copy-";
 
 struct Failure : std::runtime_error {
     Failure(int status, const std::string& message) : std::runtime_error(message), status(status) {}
@@ -16,6 +17,7 @@ struct Failure : std::runtime_error {
 
 void saveJson(const std::filesystem::path& path, const Json& data);
 Json loadJson(const std::filesystem::path& path, const Json& fallback);
+std::filesystem::path safeRelative(const std::string& value);
 std::string filename(const std::string& relative);
 
 class Shares {
@@ -24,6 +26,7 @@ public:
     Json list(bool local);
     Json browse(const Json& operation);
     Json add(const Json& request);
+    Json change(const Json& request);
     Json remove(const Json& request);
     std::filesystem::path resolve(const std::string& share, const std::string& relative, bool write);
 

@@ -167,15 +167,24 @@ addresses and issues short-lived grants for operations within each device group.
 Use this HTTP setup on a trusted LAN. The transfer stays between the source and
 destination agents.
 
-Open the UI on each device that needs to manage its own shares. In **Devices**,
-enter a share name and the absolute path of an existing folder. Enable **Allow
-writes** for a destination share. In **Files**, browse the source share, choose
-**Copy**, open a writable share on a different device, and choose **Paste here**.
-Transfers shows the local controller's queue, progress, errors, and completed
-copies. If `notes.txt` exists at the destination, the copy becomes
-`notes (1).txt`, or the next available number. Choose a destination filesystem
-that supports hard links so completed copies can be published without replacing
-existing files.
+Rebuild both agents and the UI for folder copies and permission editing. In
+**Devices**, select **This device**, check each folder to share, and choose
+**Save changes**. Other group members can read a shared folder. Check **Allow
+paste** beside a destination folder to let them add files and subfolders. You
+can change this later without removing the share.
+
+In **Files**, select files, subfolders, or a whole share. Use Command-click
+or Ctrl-click to select multiple items. Choose **Copy**, open a writable folder
+on a different device, and choose **Paste here**. The clipboard survives page
+navigation until you replace it, clear it, or reload the app. **Transfers**
+shows progress, failures, and history. **Open folder** opens the destination.
+
+Folders stream directly between agents in a single transfer. Empty directories
+are preserved. Symbolic links, special files, and agent staging directories are
+skipped. The receiver publishes the staged folder only after the stream finishes.
+A name collision keeps both copies, for example `notes (1).txt` or `Project (1)`.
+Single-file copies require a destination filesystem that supports hard links.
+Folder copies require exclusive directory renames (macOS, Linux, or Windows).
 
 The queue is saved locally under `agent/lan-state/`. Failed or interrupted
 transfers can be retried from Transfers. Queued jobs resume when the controller

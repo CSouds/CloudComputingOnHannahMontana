@@ -217,7 +217,7 @@
 
 .shares-row {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 0 12px;
@@ -267,8 +267,20 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 0 0;
+  white-space: nowrap;
   font-size: 0.875rem;
+}
+
+.shares-writable:has(input:disabled) {
+  color: var(--app-text-muted);
+}
+
+.shares-actions .devices-secondary {
+  min-width: 6em;
+}
+
+.shares-actions .devices-primary {
+  min-width: 9em;
 }
 
 .shares-appears {

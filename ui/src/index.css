@@ -3,7 +3,6 @@
   --sidebar-width: 240px;
   /* Shared by the top bar and the sidebar brand so the app name and page title line up. */
   --top-bar-height: 72px;
-  /* Shared by the transfer bar and the sidebar footer so their top borders line up. */
   --bottom-bar-height: 80px;
 
   font-family: system-ui, sans-serif;
@@ -45,15 +44,14 @@ body {
   margin: 0;
 }
 
-/* Sidebar spans the full height; the right column stacks top bar, content, and transfer bar. */
+/* Sidebar spans the full height beside the top bar and content. */
 .app {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'sidebar topbar'
-    'sidebar main'
-    'sidebar transfer';
+    'sidebar main';
   height: 100vh;
 }
 
@@ -90,7 +88,7 @@ body {
   gap: 4px;
 }
 
-/* Settings sits at the bottom of the sidebar, level with the transfer bar. */
+/* Settings sits at the bottom of the sidebar. */
 .sidebar-footer {
   display: flex;
   flex-direction: column;
@@ -170,16 +168,12 @@ body {
   overflow-wrap: anywhere;
 }
 
-.transfer-bar {
-  grid-area: transfer;
-  height: var(--bottom-bar-height);
-  border-top: 1px solid var(--app-border);
-}
-
-/* Truncate long active filenames so the fixed footer never expands the page width. */
-.transfer-bar-active {
-  display: block;
-  padding: 16px 24px;
+.transfer-activity {
+  min-width: 0;
+  margin: 0 16px 0 auto;
+  padding-left: 16px;
+  color: inherit;
+  font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

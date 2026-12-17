@@ -3,8 +3,11 @@ import { Link } from 'react-router'
 import type { CompletedTransfer } from '../../services/transfers'
 import getTransferIcon from './getTransferIcon'
 
-// Completed transfers stay readable like queue rows, with navigation instead of reorder or cancel actions.
 export default function RecentTransferItem({ item }: { item: CompletedTransfer }) {
+  const target = item.destinationLocation
+  const url = target?.share ? '/files?' + new URLSearchParams({
+    deviceId: target.device, shareId: target.share, path: target.path,
+  }) : '/files'
   const FileIcon = getTransferIcon(item.name, item.type)
 
   return (
@@ -22,8 +25,8 @@ export default function RecentTransferItem({ item }: { item: CompletedTransfer }
       <span className="recent-transfer-completed" role="img" aria-label="Completed">
         <CircleCheck size={22} aria-hidden="true" />
       </span>
-      <Link className="recent-transfer-files" to="/files" aria-label={`Go to Files after ${item.name}`}>
-        <Folder size={16} aria-hidden="true" /> Go to Files
+      <Link className="recent-transfer-files" to={url} aria-label={`Open destination for ${item.name}`}>
+        <Folder size={16} aria-hidden="true" /> Open folder
       </Link>
     </li>
   )

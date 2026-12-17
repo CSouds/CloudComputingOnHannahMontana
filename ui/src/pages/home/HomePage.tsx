@@ -1,7 +1,7 @@
 import { getOnlineDeviceIds } from '../../services/devices'
 import { useGroupDevices } from '../../services/useGroupDevices'
 import DeviceGraph from './DeviceGraph'
-import TransferQueue from '../transfers/TransferQueue'
+import RecentTransfers from '../transfers/RecentTransfers'
 
 export default function HomePage() {
   const { result, error } = useGroupDevices()
@@ -20,7 +20,7 @@ export default function HomePage() {
         peers={peers}
         onlineDeviceIds={getOnlineDeviceIds(result.devices)}
       />
-      <TransferQueue />
+      <RecentTransfers />
     </>
   );
 }

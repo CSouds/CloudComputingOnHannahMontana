@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowUp, CornerLeftUp, Folder, FolderClosed, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Device } from '../../services/devices'
-import { getDeviceShares, getLocalShares, listLocalFolders, setSharedFolders, type FolderListing, type Share } from '../../services/files'
+import { getDeviceShares, getLocalShares, listLocalFolders, setSharedFolders, shareSelection, type FolderListing, type Share } from '../../services/files'
 
 interface SharedFoldersPanelProps {
   device: Device
@@ -71,9 +71,8 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
   const [path, setPath] = useState<string | null>(null) // null starts at the home folder
   const [backStack, setBackStack] = useState<(string | null)[]>([])
   const [listing, setListing] = useState<{ request: string | null; result: FolderListing } | null>(null)
-  const [selected, setSelected] = useState<string[]>([])
+  const [selected, setSelected] = useState(new Map<string, boolean>())
   const [saved, setSaved] = useState<Share[] | null>(null) // null until the current shares have loaded
-  const [writable, setWritable] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -85,7 +84,7 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
       .then((shares) => {
         if (controller.signal.aborted) return
         setSaved(shares)
-        setSelected(shares.flatMap((share) => (share.directory ? [share.directory] : [])))
+        setSelected(shareSelection(shares))
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not load shared folders.')
@@ -109,8 +108,9 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
 
   const current = listing?.request === path ? listing.result : null
   const parentPath = current?.parent ?? null
-  const savedPaths = saved?.flatMap((share) => (share.directory ? [share.directory] : [])) ?? []
-  const dirty = saved !== null && (savedPaths.length !== selected.length || savedPaths.some((item) => !selected.includes(item)))
+  const previous = shareSelection(saved ?? [])
+  const dirty = saved !== null && (previous.size !== selected.size ||
+    [...selected].some(([folder, writable]) => previous.get(folder) !== writable))
 
   function enter(next: string) {
     setBackStack((stack) => [...stack, path])
@@ -125,19 +125,23 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
     setPath(previous)
   }
 
-  function toggle(folderPath: string) {
-    setSelected((items) => (items.includes(folderPath) ? items.filter((item) => item !== folderPath) : [...items, folderPath]))
+  function changeFolder(folder: string, writable?: boolean) {
+    const next = new Map(selected)
+    if (writable === undefined) next.delete(folder)
+    else next.set(folder, writable)
+    setSelected(next)
     setStatus(null)
   }
 
   async function save() {
+    setError(null)
     setSaving(true)
     try {
       if (!saved) return
-      const shares = await setSharedFolders(saved, selected, writable)
+      const shares = await setSharedFolders(saved, selected)
       setSaved(shares)
-      setSelected(shares.flatMap((share) => (share.directory ? [share.directory] : [])))
-      setStatus(`Shared folders updated. They appear in Files under ~/${device.displayName}/.`)
+      setSelected(shareSelection(shares))
+      setStatus('Saved')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save shared folders.')
     } finally {
@@ -147,7 +151,7 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
 
   return (
     <>
-      <p className="shares-hint">Choose folders on this device</p>
+      <p className="shares-hint">Check a folder to share it. Allow paste to let other devices add files and folders.</p>
 
       <div className="shares-pathbar">
         <button type="button" className="devices-icon-button" onClick={goBack} disabled={backStack.length === 0} aria-label="Back" title="Back">
@@ -178,13 +182,20 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
           </li>
         )}
         {current?.folders.map((folder) => {
-          const checked = selected.includes(folder.path)
+          const checked = selected.has(folder.path)
           return (
             <li key={folder.path} className={`shares-row${checked ? ' shares-row--selected' : ''}`}>
-              <input type="checkbox" checked={checked} onChange={() => toggle(folder.path)} aria-label={`Share ${folder.name}`} />
+              <input type="checkbox" checked={checked} disabled={!saved || saving}
+                onChange={() => changeFolder(folder.path, checked ? undefined : previous.get(folder.path) ?? false)} aria-label={`Share ${folder.name}`} />
               <button type="button" className="shares-open" onClick={() => enter(folder.path)}>
                 <FolderClosed size={22} strokeWidth={1.5} aria-hidden="true" /> {folder.name}
               </button>
+              <label className="shares-writable">
+                <input type="checkbox" disabled={!checked || saving} checked={selected.get(folder.path) ?? false}
+                  aria-label={'Allow paste into ' + folder.name}
+                  onChange={(event) => changeFolder(folder.path, event.target.checked)} />
+                Allow paste
+              </label>
             </li>
           )
         })}
@@ -195,18 +206,13 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
       <p className="shares-appears">
         <Folder size={20} aria-hidden="true" /> Appears in Files under ~/{device.displayName}/
       </p>
-      <label className="shares-writable">
-        <input type="checkbox" checked={writable} onChange={(event) => setWritable(event.target.checked)} />
-        Let other devices paste files into newly shared folders
-      </label>
-      {status && <p className="devices-muted" role="status">{status}</p>}
       <footer className="shares-actions">
-        <strong>
-          {selected.length} {selected.length === 1 ? 'folder' : 'folders'} selected
+        <strong role="status">
+          {status ?? (selected.size + (selected.size === 1 ? ' folder' : ' folders'))}
         </strong>
-        <button type="button" className="devices-secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className="devices-secondary" disabled={saving} onClick={onClose}>{dirty ? 'Cancel' : 'Done'}</button>
         <button type="button" className="devices-primary" onClick={() => void save()} disabled={!dirty || saving}>
-          Share selected
+          {saving ? 'Saving…' : 'Save changes'}
         </button>
       </footer>
     </>

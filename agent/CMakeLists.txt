@@ -33,6 +33,7 @@ add_executable(FileTransfer
     src/run/run.cpp
     src/lan/lan.cpp
     src/lan/shares.cpp
+    src/lan/folders.cpp
     src/lan/transfers.cpp
     src/platform/process.cpp
     src/platform/files.cpp
@@ -71,8 +72,11 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(lan_shares_test tests/lan_shares_test.cpp src/lan/shares.cpp)
+    add_executable(lan_shares_test tests/lan_shares_test.cpp src/lan/shares.cpp src/lan/folders.cpp src/platform/files.cpp)
     target_include_directories(lan_shares_test PRIVATE src)
     target_link_libraries(lan_shares_test PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
-    add_test(NAME lan_duplicate_files COMMAND lan_shares_test)
+    if(WIN32)
+        target_link_libraries(lan_shares_test PRIVATE advapi32)
+    endif()
+    add_test(NAME lan_shares_and_copies COMMAND lan_shares_test)
 endif()
