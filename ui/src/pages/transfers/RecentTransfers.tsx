@@ -1,3 +1,4 @@
+import AppNotice from '../../layout/AppNotice'
 import { useSyncExternalStore } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
@@ -12,7 +13,7 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
   const items = snapshot ? completedTransfers(snapshot) : null
 
   if (!items?.length && (error || snapshot?.jobs.length || snapshot?.paused)) {
-    return preview && error ? <p role="alert">{error}</p> : null
+    return preview && error ? <AppNotice>{error}</AppNotice> : null
   }
 
   const visibleItems = preview ? items?.slice(0, 3) : items
@@ -33,7 +34,7 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
               </Link>
             )}
           </div>
-          {preview && error && <p role="alert">{error}</p>}
+          {preview && error && <AppNotice>{error}</AppNotice>}
           {!items && !error && <p className="recent-transfers-empty" role="status">Loading recent transfers…</p>}
           {visibleItems && (
             <ul className="recent-transfers-list">

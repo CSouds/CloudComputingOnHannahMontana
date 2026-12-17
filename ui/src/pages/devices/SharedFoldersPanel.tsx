@@ -1,3 +1,4 @@
+import AppNotice from '../../layout/AppNotice'
 import { ArrowLeft, ArrowUp, CornerLeftUp, Folder, FolderClosed, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Device } from '../../services/devices'
@@ -49,7 +50,7 @@ function RemoteShares({ device }: { device: Device }) {
     <>
       <p className="shares-hint">Shared folders on other devices are managed from that device.</p>
       {!device.online && <p className="devices-muted">{device.displayName} is offline, so its shared folders can't be listed.</p>}
-      {error && <p className="devices-error">{error}</p>}
+      {error && <AppNotice>{error}</AppNotice>}
       {folders && folders.length === 0 && <p className="devices-muted">Nothing is shared from {device.displayName} yet.</p>}
       {folders && folders.length > 0 && (
         <ul className="shares-list" aria-label="Shared folders">
@@ -167,10 +168,24 @@ function FolderPicker({ device, onClose }: { device: Device; onClose: () => void
         >
           <ArrowUp size={20} aria-hidden="true" />
         </button>
-        <div className="shares-path" aria-label="Current folder">{current?.path ?? path ?? '…'}</div>
+        <form className="shares-address" onSubmit={(event) => {
+          event.preventDefault()
+          const value = String(new FormData(event.currentTarget).get('path') ?? '')
+          if (value && value !== current?.path) enter(value)
+        }}>
+          <input key={current?.path ?? path} className="shares-path" name="path" aria-label="Current folder"
+            defaultValue={current?.path ?? path ?? ''} placeholder="Enter an absolute folder path"
+            spellCheck={false} onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.currentTarget.value = current?.path ?? path ?? ''
+                event.currentTarget.blur()
+              }
+            }} />
+        </form>
       </div>
 
-      {error && <p className="devices-error">{error}</p>}
+      {error && <AppNotice>{error}</AppNotice>}
 
       <ul className="shares-list" aria-label="Folders">
         {parentPath !== null && (
