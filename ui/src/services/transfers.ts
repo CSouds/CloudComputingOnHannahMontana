@@ -1,3 +1,120 @@
-// Replace these implementations with agent HTTP calls later; component imports stay the same.
-export { startQueuedTransfer, getActiveTransfer, subscribeActiveTransfer, getQueue, getRecentTransfers, changeQueueOrder, cancelQueuedTransfer } from './mock/transfers'
-export type { QueuedTransfer, CompletedTransfer } from './transfers.types'
+import { formatBytes, localAgent, type ShareLocation } from './lan'
+import type { CompletedTransfer, QueuedTransfer } from './transfers.types'
+export type { CompletedTransfer, QueuedTransfer } from './transfers.types'
+
+export interface TransferJob {
+  id: string
+  name: string
+  source: string
+  destination: string
+  sourceLocation: ShareLocation
+  state: 'queued' | 'active' | 'completed' | 'failed' | 'canceled'
+  received: number
+  total: number
+  completedAt?: number
+  savedAs?: string
+  error?: string
+}
+
+interface TransferSnapshot {
+  paused: boolean
+  jobs: TransferJob[]
+}
+
+export interface CopyRequest {
+  source: string
+  destination: string
+  size: number
+  operation: {
+    source: string
+    sourceShare: string
+    sourcePath: string
+    destination: string
+    destinationShare: string
+    destinationPath: string
+  }
+}
+
+let snapshot: TransferSnapshot | null = null
+let error: string | null = null
+let version = 0
+let interval: ReturnType<typeof setInterval> | undefined
+let reading = false
+const listeners = new Set<() => void>()
+
+function notify() {
+  listeners.forEach((listener) => listener())
+}
+
+function accept(next: TransferSnapshot) {
+  snapshot = next
+  error = null
+  notify()
+}
+
+async function refresh() {
+  if (reading) return
+  reading = true
+  const started = version
+  try {
+    const next = await localAgent<TransferSnapshot>('queue')
+    if (started === version) accept(next)
+  } catch (err) {
+    if (started === version) {
+      error = err instanceof Error ? err.message : 'Could not load transfers.'
+      notify()
+    }
+  } finally {
+    reading = false
+  }
+}
+
+export function subscribeTransfers(listener: () => void) {
+  listeners.add(listener)
+  if (listeners.size === 1) {
+    void refresh()
+    interval = setInterval(() => void refresh(), 1000)
+  }
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size === 0) clearInterval(interval)
+  }
+}
+
+export const getTransfers = () => snapshot
+export const getTransferError = () => error
+export const getActiveTransfer = () => snapshot?.jobs.find((job) => job.state === 'active') ?? null
+export const subscribeActiveTransfer = subscribeTransfers
+
+function file(job: TransferJob): QueuedTransfer {
+  return {
+    id: job.id, name: job.savedAs ?? job.name, type: 'file', size: formatBytes(job.total),
+    source: job.source, destination: job.destination, sourceLocation: job.sourceLocation,
+  }
+}
+
+export function queuedTransfers(state: TransferSnapshot): QueuedTransfer[] {
+  return state.jobs.filter((job) => job.state === 'queued').map(file)
+}
+
+export function completedTransfers(state: TransferSnapshot): CompletedTransfer[] {
+  return state.jobs.filter((job) => job.state === 'completed' && job.completedAt !== undefined)
+    .sort((a, b) => b.completedAt! - a.completedAt!)
+    .map((job) => ({ ...file(job), completedAt: new Date(job.completedAt!).toISOString() }))
+}
+
+async function mutate(route: string, body: object) {
+  // A poll that began before this command must not replace the command's newer response.
+  version++
+  const next = await localAgent<TransferSnapshot>(route, body)
+  version++
+  accept(next)
+  return queuedTransfers(next)
+}
+
+export const queueCopy = (job: CopyRequest) => mutate('enqueue', job)
+export const startQueuedTransfer = (id: string) => mutate('command', { action: 'start', id })
+export const cancelQueuedTransfer = (id: string) => mutate('command', { action: 'cancel', id })
+export const changeQueueOrder = (id: string, target: string) => mutate('command', { action: 'reorder', id, target })
+export const pauseQueue = (paused: boolean) => mutate('command', { action: 'pause', paused })
+export const retryTransfer = (id: string) => mutate('command', { action: 'retry', id })

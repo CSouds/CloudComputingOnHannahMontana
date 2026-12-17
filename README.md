@@ -3,7 +3,8 @@
 A cloud computing class project for transferring files between devices on the same network.
 
 Devices register with a shared backend, check in so the UI can show which are online,
-and can be updated from the UI's Devices tab. File transfers are still to come.
+and can be updated from the UI's Devices tab. Enrolled devices can also share
+folders and copy files directly between agents.
 
 ## Why a backend?
 
@@ -143,3 +144,40 @@ or build fails, the agent starts again on its current version; check its termina
 
 Devices running the agent from before updates restarted themselves stop after their first
 update; run `./FileTransfer run` once by hand.
+
+
+## LAN folder sharing
+
+Start at least two agents from this branch, registered in the same group. On each
+device, set its own LAN IPv4 address before running the agent:
+
+```sh
+FILETRANSFER_LAN_HOST=192.168.1.20 ./FileTransfer run
+```
+
+The peer listener binds to that address on TCP port 9000. The browser controller
+uses the local loopback API at `127.0.0.1:9001`. The backend records live peer
+addresses and issues short-lived grants for operations within each device group.
+Use this HTTP setup on a trusted LAN. The transfer stays between the source and
+destination agents.
+
+Open the UI on each device that needs to manage its own shares. In **Devices**,
+enter a share name and the absolute path of an existing folder. Enable **Allow
+writes** for a destination share. In **Files**, browse the source share, choose
+**Copy**, open a writable share on a different device, and choose **Paste here**.
+Transfers shows the local controller's queue, progress, errors, and completed
+copies. If `notes.txt` exists at the destination, the copy becomes
+`notes (1).txt`, or the next available number. Choose a destination filesystem
+that supports hard links so completed copies can be published without replacing
+existing files.
+
+The queue is saved locally under `agent/lan-state/`. Failed or interrupted
+transfers can be retried from Transfers. Queued jobs resume when the controller
+returns. A job active when the controller stopped is marked interrupted, so check
+the destination before retrying it.
+
+Set `FILETRANSFER_UI_ORIGIN=http://localhost:5173` on the agent when using Vite's
+dev server. If you override `FILETRANSFER_LOCAL_PORT`, set the UI's
+`VITE_LAN_AGENT_URL` to the new loopback URL. For local development with two agent
+processes, use separate `FILETRANSFER_STATE_DIR`, `FILETRANSFER_LAN_PORT`, and
+`FILETRANSFER_LOCAL_PORT` values.

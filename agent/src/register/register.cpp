@@ -1,13 +1,11 @@
 #include "register.hpp"
 
 #include "api/http.hpp"
+#include "platform/files.hpp"
 #include <nlohmann/json.hpp>
 
 #include <iostream>
 #include <stdexcept>
-#include <cerrno>
-#include <fcntl.h>
-#include <unistd.h>
 
 // Accept only the 43 URL-safe characters required by the backend's invitation format.
 bool Register::validateToken(const std::string& token) const {
@@ -74,23 +72,9 @@ void Register::saveRegistration(
     registration["backendUrl"] = normalizeBackendUrl(backendUrl);
     const std::string data = registration.dump(2) + '\n';
 
-    // Create an owner-only file from the outset so other users cannot read the device token.
-    const int file = ::open(filePath.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
-    if (file < 0)
+    const auto result = platform::writeNewPrivateFile(std::filesystem::u8path(filePath), data);
+    if (result == platform::SaveResult::couldNotCreate)
         throw std::runtime_error("Device registered, but could not create " + filePath + ".");
-
-    // Finish and flush every byte before claiming the credential was saved.
-    std::size_t offset = 0;
-    while (offset < data.size()) {
-        const auto written = ::write(file, data.data() + offset, data.size() - offset);
-        if (written < 0 && errno == EINTR) continue;
-        if (written <= 0) break;
-        offset += static_cast<std::size_t>(written);
-    }
-    const bool flushed = offset == data.size() && ::fsync(file) == 0;
-    const bool closed = ::close(file) == 0;
-    if (!flushed || !closed) {
-        ::unlink(filePath.c_str());
+    if (result == platform::SaveResult::couldNotWrite)
         throw std::runtime_error("Device registered, but could not save all details to " + filePath + ".");
-    }
 }

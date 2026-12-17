@@ -15,13 +15,27 @@ FetchContent_Declare(json
     GIT_TAG v3.12.0
     GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(json)
+set(HTTPLIB_USE_OPENSSL_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
+set(HTTPLIB_USE_ZLIB_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
+set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(httplib
+    GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+    GIT_TAG v0.18.7
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(json httplib)
+find_package(Threads REQUIRED)
 
 add_executable(FileTransfer
     src/main.cpp
     src/register/register.cpp
     src/api/http.cpp
     src/run/run.cpp
+    src/lan/lan.cpp
+    src/lan/shares.cpp
+    src/lan/transfers.cpp
+    src/platform/process.cpp
+    src/platform/files.cpp
 )
 
 # Report the commit this binary was built from; re-running cmake (as the update script does) refreshes it.
@@ -44,4 +58,16 @@ target_compile_definitions(FileTransfer PRIVATE
     FILETRANSFER_AGENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     FILETRANSFER_VERSION="${FILETRANSFER_VERSION}"
 )
-target_link_libraries(FileTransfer PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+target_link_libraries(FileTransfer PRIVATE CURL::libcurl nlohmann_json::nlohmann_json httplib::httplib Threads::Threads)
+
+if(WIN32)
+    target_link_libraries(FileTransfer PRIVATE advapi32)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(lan_shares_test tests/lan_shares_test.cpp src/lan/shares.cpp)
+    target_include_directories(lan_shares_test PRIVATE src)
+    target_link_libraries(lan_shares_test PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
+    add_test(NAME lan_duplicate_files COMMAND lan_shares_test)
+endif()

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getLatestAgentVersion, isUpToDate } from '../../services/agentVersion'
 import { requestUpdate, type Device } from '../../services/devices'
 import { useGroupDevices } from '../../services/useGroupDevices'
+import LocalShares from './LocalShares'
 import './DevicesPage.css'
 
 // What the device's button should say and whether it can be pressed.
@@ -81,6 +82,7 @@ export default function DevicesPage() {
           })}
         </tbody>
       </table>
+      <LocalShares />
     </section>
   )
 }

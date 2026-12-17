@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+#include <functional>
 #include <string>
 
 namespace api {
@@ -12,6 +14,11 @@ struct HttpResponse {
 
 // Send JSON once and return the HTTP response, or throw when the network operation fails.
 // A non-empty bearerToken is sent as the Authorization header.
-HttpResponse postJson(const std::string& url, const std::string& body, const std::string& bearerToken = "");
+HttpResponse postJson(const std::string& url, const std::string& body, const std::string& bearerToken = "",
+                      bool direct = false);
+
+void download(const std::string& url, const std::string& token,
+              const std::filesystem::path& destination,
+              const std::function<bool(long long, long long)>& progress);
 
 } // namespace api

@@ -72,7 +72,12 @@ export default function AppLayout() {
 
       {showTransferBar && (
         <footer className="transfer-bar" role="status">
-          {activeTransfer && <span className="transfer-bar-active">Active transfer: <strong>{activeTransfer.name}</strong></span>}
+          {activeTransfer && (
+            <span className="transfer-bar-active">
+              <strong>{activeTransfer.name}</strong>
+              {activeTransfer.total > 0 && ` · ${Math.floor(100 * activeTransfer.received / activeTransfer.total)}%`}
+            </span>
+          )}
         </footer>
       )}
     </div>
