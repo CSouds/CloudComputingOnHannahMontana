@@ -18,6 +18,14 @@ export async function getRecentTransfers(signal?: AbortSignal): Promise<Complete
     .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
 }
 
+let nextPastedNumber = 1
+
+// Add a file to the end of the waiting queue, as pasting in Files will once agents run transfers.
+export async function enqueueTransfer(file: Omit<QueuedTransfer, 'id'>): Promise<QueuedTransfer[]> {
+  queue = [...queue, { ...file, id: `pasted-${nextPastedNumber++}` }]
+  return getQueue()
+}
+
 // Move one waiting file to another row's position, just as the future agent will do.
 export async function changeQueueOrder(id: string, targetId: string): Promise<QueuedTransfer[]> {
   const from = queue.findIndex((item) => item.id === id)
