@@ -69,7 +69,7 @@ Keep the printed group ID; every device joins this group. If you've lost it, rea
 For each device you register, create an invitation:
 
 ```sh
-docker compose exec backend java -jar /app/backend.jar admin create-invitation --group-id="d95863fa-cd4d-4219-91b7-6c6ca6f661d7"
+docker compose exec backend java -jar /app/backend.jar admin create-invitation --group-id="GROUP_ID"
 ```
 
 Copy the invitation token. It is shown only once, works once, and expires after 10
@@ -90,7 +90,7 @@ cmake .. && make
 Register it, using the host's IP address (`localhost` on the host itself):
 
 ```sh
-./FileTransfer register http://192.168.0.103:8080 "My laptop" --type laptop
+./FileTransfer register http://HOST_IP:8080 "My laptop" --type laptop
 ```
 
 Paste the invitation token when prompted. `--type` is optional and accepts `laptop`,
