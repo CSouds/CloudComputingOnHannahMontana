@@ -75,6 +75,26 @@ The setup task is to **define** the contract for the following endpoints. The PD
 | POST | `/upload` | File upload. |
 | GET | `/download` | File download. |
 
+### Implemented: `/ping` and `/status`
+
+The agent serves these on `127.0.0.1:8787` (`FILETRANSFER_PORT` to change). Browsers on the UI's origin may read them; other origins get no CORS header.
+
+`GET /ping` returns `{"status":"ok"}`.
+
+`GET /status` returns device health. `usagePercent` and `loadAverage1m` are `null` when unavailable (CPU usage until the second 2-second sample, load average always on Windows). Memory and disk sizes are in bytes.
+
+```json
+{
+  "hostname": "laptop",
+  "os": "Linux 6.8.0",
+  "agentVersion": "a42b543",
+  "uptimeSeconds": 12345,
+  "cpu": { "cores": 8, "usagePercent": 12.5, "loadAverage1m": 0.4 },
+  "memory": { "totalBytes": 17179869184, "availableBytes": 8589934592 },
+  "disks": [{ "mount": "/", "totalBytes": 511000000000, "availableBytes": 200000000000 }]
+}
+```
+
 ## Open decisions before implementation
 
 Explicitly unresolved in the source:

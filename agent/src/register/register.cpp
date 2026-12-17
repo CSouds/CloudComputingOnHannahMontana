@@ -7,7 +7,32 @@
 #include <stdexcept>
 #include <cerrno>
 #include <fcntl.h>
+
+#ifdef _WIN32
+#include <io.h>
+#include <sys/stat.h>
+#else
 #include <unistd.h>
+#endif
+
+namespace {
+
+// On Windows the mode is ignored; the file takes the ACL of the folder it is created in.
+#ifdef _WIN32
+int createPrivateFile(const std::string& path) { return ::_open(path.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE); }
+long long writeBytes(int file, const char* data, std::size_t size) { return ::_write(file, data, static_cast<unsigned>(size)); }
+int syncFile(int file) { return ::_commit(file); }
+int closeFile(int file) { return ::_close(file); }
+void removeFile(const std::string& path) { ::_unlink(path.c_str()); }
+#else
+int createPrivateFile(const std::string& path) { return ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600); }
+long long writeBytes(int file, const char* data, std::size_t size) { return ::write(file, data, size); }
+int syncFile(int file) { return ::fsync(file); }
+int closeFile(int file) { return ::close(file); }
+void removeFile(const std::string& path) { ::unlink(path.c_str()); }
+#endif
+
+} // namespace
 
 // Accept only the 43 URL-safe characters required by the backend's invitation format.
 bool Register::validateToken(const std::string& token) const {
@@ -75,22 +100,22 @@ void Register::saveRegistration(
     const std::string data = registration.dump(2) + '\n';
 
     // Create an owner-only file from the outset so other users cannot read the device token.
-    const int file = ::open(filePath.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+    const int file = createPrivateFile(filePath);
     if (file < 0)
         throw std::runtime_error("Device registered, but could not create " + filePath + ".");
 
     // Finish and flush every byte before claiming the credential was saved.
     std::size_t offset = 0;
     while (offset < data.size()) {
-        const auto written = ::write(file, data.data() + offset, data.size() - offset);
+        const auto written = writeBytes(file, data.data() + offset, data.size() - offset);
         if (written < 0 && errno == EINTR) continue;
         if (written <= 0) break;
         offset += static_cast<std::size_t>(written);
     }
-    const bool flushed = offset == data.size() && ::fsync(file) == 0;
-    const bool closed = ::close(file) == 0;
+    const bool flushed = offset == data.size() && syncFile(file) == 0;
+    const bool closed = closeFile(file) == 0;
     if (!flushed || !closed) {
-        ::unlink(filePath.c_str());
+        removeFile(filePath);
         throw std::runtime_error("Device registered, but could not save all details to " + filePath + ".");
     }
 }

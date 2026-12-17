@@ -17,12 +17,26 @@ FetchContent_Declare(json
 )
 FetchContent_MakeAvailable(json)
 
+FetchContent_Declare(httplib
+    GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+    GIT_TAG v0.24.0
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(httplib)
+
+find_package(Threads REQUIRED)
+
 add_executable(FileTransfer
     src/main.cpp
     src/register/register.cpp
     src/api/http.cpp
     src/run/run.cpp
+    src/health/health.cpp
+    src/server/server.cpp
 )
+
+add_executable(health_demo EXCLUDE_FROM_ALL tests/health_demo.cpp src/health/health.cpp)
+target_include_directories(health_demo PRIVATE src)
 
 # Report the commit this binary was built from; re-running cmake (as the update script does) refreshes it.
 execute_process(
@@ -44,4 +58,4 @@ target_compile_definitions(FileTransfer PRIVATE
     FILETRANSFER_AGENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     FILETRANSFER_VERSION="${FILETRANSFER_VERSION}"
 )
-target_link_libraries(FileTransfer PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+target_link_libraries(FileTransfer PRIVATE CURL::libcurl nlohmann_json::nlohmann_json httplib::httplib Threads::Threads)
