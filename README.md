@@ -115,6 +115,12 @@ the UI shows the device as online with its version. It stops when its terminal c
 keep it running in the background, use `nohup ./FileTransfer run > agent.log 2>&1 &`.
 Start it again after each reboot.
 
+While running, the agent also serves a local API on `127.0.0.1:8787`, reachable only from
+that device. Check it with `curl http://127.0.0.1:8787/status`, which returns the device's
+CPU, memory, disk, and uptime readings. Set `FILETRANSFER_PORT` to change the port, or
+`FILETRANSFER_UI_ORIGINS` (comma-separated) to allow UIs other than `http://localhost:3000`
+and `http://localhost:5173`. The first build downloads cpp-httplib, so it needs internet access.
+
 Devices registered before the backend URL was saved need
 `"backendUrl": "http://HOST_IP:8080"` added to `agent/registration.json`.
 

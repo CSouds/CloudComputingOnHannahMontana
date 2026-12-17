@@ -6,11 +6,14 @@
 
 #include <httplib.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <limits>
 #include <regex>
+#include <system_error>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -51,6 +54,46 @@ fs::path stateDirectory(const fs::path& agentDir) {
     const auto path = agentDir / "lan-state";
     fs::create_directories(path);
     return path;
+}
+
+fs::path homeDirectory() {
+#ifdef _WIN32
+    const char* home = std::getenv("USERPROFILE");
+#else
+    const char* home = std::getenv("HOME");
+#endif
+    if (!home || !*home) throw Failure(500, "Could not find this device's home folder.");
+    return fs::u8path(home);
+}
+
+// List the subfolders of one folder on this device so the UI can pick folders to share.
+// Hidden folders and ones the agent cannot read are left out.
+Json listFolders(const Json& request) {
+    const auto requested = request.value("path", std::string());
+    std::error_code error;
+    const auto directory = fs::canonical(requested.empty() ? homeDirectory() : fs::u8path(requested), error);
+    if (error || !directory.is_absolute() || !fs::is_directory(directory, error))
+        throw Failure(404, "That folder no longer exists.");
+
+    std::vector<std::pair<std::string, std::string>> folders;
+    fs::directory_iterator entries(directory, fs::directory_options::skip_permission_denied, error);
+    if (error) throw Failure(403, "The agent cannot read that folder.");
+    for (const auto& entry : entries) {
+        const auto name = entry.path().filename().u8string();
+        std::error_code entryError;
+        if (name.empty() || name[0] == '.' || !entry.is_directory(entryError) || entryError) continue;
+        folders.emplace_back(name, entry.path().u8string());
+    }
+    std::sort(folders.begin(), folders.end());
+
+    Json list = Json::array();
+    for (const auto& [name, path] : folders) list.push_back({{"name", name}, {"path", path}});
+    const auto parent = directory.parent_path();
+    return {
+        {"path", directory.u8string()},
+        {"parent", parent == directory ? Json(nullptr) : Json(parent.u8string())},
+        {"folders", list},
+    };
 }
 
 } // namespace
@@ -199,6 +242,7 @@ private:
         route(local, "/local/unshare", [this](const auto& req, auto& out) {
             reply(out, shares.remove(parseBody(req)));
         });
+        route(local, "/local/folders", [](const auto& req, auto& out) { reply(out, listFolders(parseBody(req))); });
         route(local, "/local/browse", [this](const auto& req, auto& out) {
             reply(out, proxyFileOperation(parseBody(req), "browse"));
         });

@@ -5,7 +5,7 @@ import {
 
 // Keep the agreed file categories together so new extensions use the same visual language.
 const fileCategories: { extensions: string[]; icon: LucideIcon }[] = [
-  { extensions: ['pdf', 'md'], icon: FileText },
+  { extensions: ['pdf', 'md', 'txt'], icon: FileText },
   { extensions: ['zip'], icon: FileArchive },
   { extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico', 'tif', 'tiff', 'avif', 'heic', 'heif'], icon: FileImage },
   { extensions: ['mp4', 'm4v', 'mov', 'avi', 'mkv', 'webm', 'mpeg', 'mpg', 'wmv'], icon: FilePlay },

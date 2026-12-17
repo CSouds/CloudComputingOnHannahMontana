@@ -36,7 +36,12 @@ add_executable(FileTransfer
     src/lan/transfers.cpp
     src/platform/process.cpp
     src/platform/files.cpp
+    src/health/health.cpp
+    src/server/server.cpp
 )
+
+add_executable(health_demo EXCLUDE_FROM_ALL tests/health_demo.cpp src/health/health.cpp)
+target_include_directories(health_demo PRIVATE src)
 
 # Report the commit this binary was built from; re-running cmake (as the update script does) refreshes it.
 execute_process(

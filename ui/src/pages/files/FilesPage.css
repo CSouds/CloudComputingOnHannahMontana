@@ -1,0 +1,263 @@
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100%;
+}
+
+.files-error {
+  color: #ff6b6b;
+}
+
+.files-pathbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.files-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-text);
+  cursor: pointer;
+  flex: none;
+}
+
+.files-icon-button:hover:not(:disabled) {
+  background: var(--app-hover);
+}
+
+.files-icon-button:disabled,
+.files-copy:disabled,
+.files-paste:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.files-breadcrumb {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--app-border);
+  min-width: 0;
+}
+
+.files-breadcrumb button {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.files-breadcrumb button:hover:not(:disabled) {
+  background: var(--app-hover);
+}
+
+.files-breadcrumb button:disabled {
+  cursor: default;
+}
+
+.files-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-text);
+  font: inherit;
+  cursor: pointer;
+  flex: none;
+}
+
+.files-copy:hover:not(:disabled) {
+  background: var(--app-hover);
+}
+
+.files-clipboard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+}
+
+.files-newfolder {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+}
+
+.files-newfolder label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+
+.files-newfolder input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.files-clipboard-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.files-clipboard-text span {
+  color: var(--app-text-muted);
+  font-size: 0.875rem;
+}
+
+.files-paste {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-base);
+  color: var(--accent-contrast);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.files-notice {
+  margin: 0;
+  color: var(--app-text-muted);
+}
+
+.files-notice a,
+.files-message a {
+  color: var(--accent-bright);
+}
+
+.files-list {
+  flex: 1;
+  min-height: 420px;
+  border-radius: 6px;
+}
+
+.files-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.files-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--app-border);
+  color: var(--app-text);
+  font-weight: 600;
+  text-align: left;
+}
+
+.files-table th:nth-child(2),
+.files-table td:nth-child(2) {
+  width: 22%;
+}
+
+.files-table th:nth-child(3),
+.files-table td:nth-child(3) {
+  width: 26%;
+}
+
+.files-row {
+  cursor: default;
+  user-select: none;
+}
+
+.files-row td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.files-row:hover {
+  background: var(--app-hover);
+}
+
+.files-row--selected,
+.files-row--selected:hover {
+  background: var(--accent-soft);
+}
+
+.files-row--offline {
+  opacity: 0.55;
+}
+
+.files-row--parent {
+  cursor: pointer;
+}
+
+.files-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.files-muted {
+  color: var(--app-text-muted);
+}
+
+.files-message {
+  margin: 28px 10px;
+  color: var(--app-text-muted);
+}
+
+.files-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: 0.875rem;
+}
+
+.files-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.files-shortcuts kbd {
+  margin-right: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--app-border);
+  border-radius: 5px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 0.8125rem;
+}

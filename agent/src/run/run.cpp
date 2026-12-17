@@ -3,6 +3,7 @@
 #include "api/http.hpp"
 #include "lan/lan.hpp"
 #include "platform/process.hpp"
+#include "server/server.hpp"
 #include <nlohmann/json.hpp>
 
 #include <chrono>
@@ -62,6 +63,9 @@ int runAgent(const std::filesystem::path& agentDir) {
     const std::string body = nlohmann::json{{"agentVersion", FILETRANSFER_VERSION}}.dump();
     std::cout << "Agent " << FILETRANSFER_VERSION << " reporting to " << backendUrl << std::endl;
 
+    AgentServer server(ServerConfig::fromEnvironment(FILETRANSFER_VERSION));
+    server.start(); // a busy port must not stop heartbeats
+
     while (true) {
         // Keep running through network or backend errors; the next beat may succeed.
         try {
@@ -73,8 +77,10 @@ int runAgent(const std::filesystem::path& agentDir) {
                 // The script starts the rebuilt agent when it finishes.
                 const auto script = agentDir / "scripts" / "update.sh";
                 std::cout << "Update requested; running " << script << std::endl;
+                server.stop(); // otherwise the exec'd process inherits the socket and can't bind the port
                 platform::restartWithUpdate(script);
                 std::cerr << "Could not start the update script.\n";
+                server.start();
             }
         } catch (const std::exception& error) {
             std::cerr << "Heartbeat failed: " << error.what() << '\n';
