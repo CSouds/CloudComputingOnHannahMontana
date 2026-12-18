@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getLatestAgentVersion, isUpToDate } from '../../services/agentVersion'
 import { requestUpdate, type Device } from '../../services/devices'
 import { useGroupDevices } from '../../services/useGroupDevices'
+import { getSelectedDeviceId, setSelectedDeviceId } from './devicesState'
 import DeviceArt from '../home/DeviceArt'
 import SharedFoldersPanel from './SharedFoldersPanel'
 import './DevicesPage.css'
@@ -19,7 +20,11 @@ function updateButton(device: Device, latestSha: string | null) {
 export default function DevicesPage() {
   const { result, error, setError, reload } = useGroupDevices()
   const [latestSha, setLatestSha] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(getSelectedDeviceId)
+  function chooseDevice(id: string | null) {
+    setSelectedDeviceId(id)
+    setSelectedId(id)
+  }
   const [menuId, setMenuId] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
@@ -78,7 +83,7 @@ export default function DevicesPage() {
                   type="button"
                   className="devices-row-select"
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedId(isSelected ? null : device.id)}
+                  onClick={() => chooseDevice(isSelected ? null : device.id)}
                 >
                   <DeviceArt deviceType={device.deviceType} width={96} />
                   <span className="devices-row-text">
@@ -123,7 +128,7 @@ export default function DevicesPage() {
               key={selected.id}
               device={selected}
               isCurrent={selected.id === result.currentDeviceId}
-              onClose={() => setSelectedId(null)}
+              onClose={() => chooseDevice(null)}
             />
           ) : (
             <p className="devices-placeholder">Select a device</p>
