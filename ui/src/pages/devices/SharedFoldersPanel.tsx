@@ -3,6 +3,12 @@ import { ArrowLeft, ArrowUp, ChevronRight, CornerLeftUp, FolderClosed, X } from 
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import type { Device } from '../../services/devices'
 import { getDeviceShares, getLocalShares, listLocalFolders, setSharedFolders, shareSelection, type FolderListing, type Share } from '../../services/files'
+import {
+  getCachedRemoteShares,
+  getFolderPickerState,
+  setCachedRemoteShares,
+  updateFolderPickerState,
+} from './devicesState'
 
 interface SharedFoldersPanelProps {
   device: Device
@@ -30,7 +36,7 @@ export default function SharedFoldersPanel({ device, isCurrent, onClose }: Share
 // Which devices may browse another machine's real folders is still undecided, so other devices
 // are read-only here and are managed from the device itself.
 function RemoteShares({ device }: { device: Device }) {
-  const [folders, setFolders] = useState<Share[] | null>(null)
+  const [folders, setFolders] = useState<Share[] | null>(() => getCachedRemoteShares(device.id))
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -38,7 +44,10 @@ function RemoteShares({ device }: { device: Device }) {
     const controller = new AbortController()
     getDeviceShares(device.id, controller.signal)
       .then((shares) => {
-        if (!controller.signal.aborted) setFolders(shares)
+        if (!controller.signal.aborted) {
+          setCachedRemoteShares(device.id, shares)
+          setFolders(shares)
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not load shared folders.')
@@ -75,17 +84,50 @@ const count = (n: number) => n + (n === 1 ? ' folder' : ' folders')
 // Browse this device's own folders and choose which ones the group can see.
 // Click selects (Shift for a range, Cmd/Ctrl to toggle); double-click or Enter opens.
 function FolderPicker({ device }: { device: Device }) {
-  const [path, setPath] = useState<string | null>(null) // null starts at the home folder
-  const [backStack, setBackStack] = useState<(string | null)[]>([])
-  const [listing, setListing] = useState<{ request: string | null; result: FolderListing } | null>(null)
-  const [home, setHome] = useState<string | null>(null)
+  const initial = getFolderPickerState()
+  const [path, setPathState] = useState<string | null>(initial.path) // null starts at the home folder
+  const [backStack, setBackStackState] = useState<(string | null)[]>(initial.backStack)
+  const [listing, setListingState] = useState<{ request: string | null; result: FolderListing } | null>(initial.listing)
+  const [home, setHomeState] = useState<string | null>(initial.home)
   const [draft, setDraft] = useState<string | null>(null) // non-null while typing in the path bar
-  const [selected, setSelected] = useState<string[]>([])
-  const [anchor, setAnchor] = useState<string | null>(null)
-  const [shares, setShares] = useState<Share[] | null>(null) // null until the current shares have loaded
+  const [selected, setSelectedState] = useState<string[]>(initial.selected)
+  const [anchor, setAnchorState] = useState<string | null>(initial.anchor)
+  const [shares, setSharesState] = useState<Share[] | null>(initial.shares) // null until the current shares have loaded
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  function setPath(next: string | null) {
+    updateFolderPickerState({ path: next })
+    setPathState(next)
+  }
+  function setBackStack(next: (string | null)[] | ((prev: (string | null)[]) => (string | null)[])) {
+    setBackStackState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next
+      updateFolderPickerState({ backStack: value })
+      return value
+    })
+  }
+  function setListing(next: { request: string | null; result: FolderListing } | null) {
+    updateFolderPickerState({ listing: next })
+    setListingState(next)
+  }
+  function setHome(next: string | null) {
+    updateFolderPickerState({ home: next })
+    setHomeState(next)
+  }
+  function setSelected(next: string[]) {
+    updateFolderPickerState({ selected: next })
+    setSelectedState(next)
+  }
+  function setAnchor(next: string | null) {
+    updateFolderPickerState({ anchor: next })
+    setAnchorState(next)
+  }
+  function setShares(next: Share[] | null) {
+    updateFolderPickerState({ shares: next })
+    setSharesState(next)
+  }
 
   useEffect(() => {
     const controller = new AbortController()

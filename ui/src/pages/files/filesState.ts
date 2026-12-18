@@ -43,9 +43,3 @@ export function setPersistedActivePane(paneId: 'left' | 'right') {
 export function setPersistedOpenedQuery(query: string | null) {
   persistedFiles.openedQuery = query
 }
-
-let persistedDevicesSelectedId: string | null = null
-export const getPersistedDeviceId = () => persistedDevicesSelectedId
-export const setPersistedDeviceId = (id: string | null) => {
-  persistedDevicesSelectedId = id
-}
