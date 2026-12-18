@@ -1,5 +1,7 @@
 # Implementation plan
 
+> **Historical planning document.** See the [current setup guide](../README.md) for implemented features and two-device instructions.
+
 Source: [File Transfer Across Network](sources/file-transfer-across-network.pdf), pages 3–5.
 
 ## Current addition: registration backend
