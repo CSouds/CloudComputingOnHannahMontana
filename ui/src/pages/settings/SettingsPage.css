@@ -4,13 +4,9 @@
   font-weight: 600;
 }
 
-.settings-hint {
-  margin: 4px 0 16px;
-  color: var(--app-text-muted);
-}
-
 .theme-options {
   display: flex;
+  margin-top: 12px;
   flex-wrap: wrap;
   gap: 16px;
 }

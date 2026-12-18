@@ -20,8 +20,8 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
       {items?.length === 0 ? (
         <p className="recent-transfers-empty">
           {snapshot?.jobs.length || snapshot?.paused
-            ? <>No completed transfers yet. <Link to="/transfers">View active transfers</Link>.</>
-            : <>No transfers yet. <Link to="/files">Go to Files</Link> to start a transfer.</>}
+            ? 'No completed transfers yet'
+            : 'No transfers yet'}
         </p>
       ) : (
         <>
@@ -33,7 +33,7 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
               </Link>
             )}
           </div>
-          {!items && !error && <p className="recent-transfers-empty" role="status">Loading recent transfers…</p>}
+          {!items && !error && <p className="recent-transfers-empty" role="status">Loading…</p>}
           {visibleItems && (
             <ul className="recent-transfers-list">
               {visibleItems.map((item) => <RecentTransferItem key={item.id} item={item} />)}

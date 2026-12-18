@@ -256,31 +256,3 @@
   font-size: 0.8125rem;
 }
 
-.files-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--app-border);
-  color: var(--app-text-muted);
-  font-size: 0.875rem;
-}
-
-.files-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-
-.files-shortcuts kbd {
-  margin-right: 6px;
-  padding: 1px 7px;
-  border: 1px solid var(--app-border);
-  border-radius: 5px;
-  background: var(--app-surface);
-  color: var(--app-text);
-  font: inherit;
-  font-size: 0.8125rem;
-}

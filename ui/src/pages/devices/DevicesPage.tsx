@@ -64,7 +64,7 @@ export default function DevicesPage() {
   const selected = result.devices.find((device) => device.id === selectedId) ?? null
 
   return (
-    <section>
+    <section className="devices-page">
       {error && <AppNotice>{error}</AppNotice>}
       <div className="devices-layout">
         <ul className="devices-list" aria-label="Devices">
@@ -126,7 +126,7 @@ export default function DevicesPage() {
               onClose={() => setSelectedId(null)}
             />
           ) : (
-            <p className="devices-placeholder">Select a device to manage shared folders.</p>
+            <p className="devices-placeholder">Select a device</p>
           )}
         </div>
       </div>

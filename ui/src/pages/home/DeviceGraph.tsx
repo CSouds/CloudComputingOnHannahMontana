@@ -62,7 +62,7 @@ export default function DeviceGraph({ currentDevice, peers, onlineDeviceIds }: D
           </ul>
         </>
       ) : (
-        <p className="device-graph-empty">No other devices yet. Use Add device to connect one.</p>
+        <p className="device-graph-empty">No other devices yet</p>
       )}
     </div>
   )

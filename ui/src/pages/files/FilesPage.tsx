@@ -9,7 +9,6 @@ import { useGroupDevices } from '../../services/useGroupDevices'
 import FilePane, { rootPlace, type Place } from './FilePane'
 import './FilesPage.css'
 
-const commandKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
 
 // Dual-pane explorer across every device: browse or drag and drop between either side.
 export default function FilesPage() {
@@ -133,15 +132,6 @@ export default function FilesPage() {
         />
       </div>
 
-      <footer className="files-footer">
-        <span>Drag items between panes, or copy in one pane and paste in the other.</span>
-        <span className="files-shortcuts" aria-hidden="true">
-          <span><kbd>Enter</kbd> Open</span>
-          <span><kbd>Backspace</kbd> Up</span>
-          <span><kbd>{commandKey}C</kbd> Copy</span>
-          <span><kbd>{commandKey}V</kbd> Paste</span>
-        </span>
-      </footer>
     </section>
   )
 }

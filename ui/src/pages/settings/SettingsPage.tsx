@@ -9,7 +9,6 @@ export default function SettingsPage() {
   return (
     <section className="settings-section" aria-labelledby="settings-theme">
       <h2 id="settings-theme">Theme</h2>
-      <p className="settings-hint">Choose how the app looks on this device.</p>
       <div className="theme-options" role="radiogroup" aria-labelledby="settings-theme">
         {themes.map((theme) => {
           const selected = theme.id === current.id

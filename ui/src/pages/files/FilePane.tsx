@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowUp, ClipboardPaste, Copy, CornerLeftUp, FolderPlus, X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore, type DragEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import type { Device } from '../../services/devices'
 import { getDeviceShares, listSharedDirectory, type FileEntry, type Share } from '../../services/files'
 import type { FileClipboard } from '../../services/files.types'
@@ -159,7 +158,7 @@ export default function FilePane({
   } else if (!currentDevice) {
     message = 'This device is no longer in the group.'
   } else if (!currentDevice.online) {
-    message = `${currentDevice.displayName} is offline, so its files can't be browsed.`
+    message = `${currentDevice.displayName} is offline`
   } else if (!currentListing) {
     message = 'Loading…'
   } else if (currentListing.error) {
@@ -183,8 +182,8 @@ export default function FilePane({
       }))
     if (rows.length === 0) {
       message = !place.share
-        ? <>Nothing is shared from this device yet. Choose folders in <Link to="/devices">Devices</Link>.</>
-        : 'This folder is empty.'
+        ? 'Nothing shared'
+        : 'Empty folder'
     }
   }
 
@@ -254,7 +253,7 @@ export default function FilePane({
       return
     }
     if (!targetDevice.online) {
-      onNotice(`${targetDevice.displayName} is offline, so its files can't be browsed.`)
+      onNotice(`${targetDevice.displayName} is offline`)
       return
     }
     try {
@@ -599,7 +598,7 @@ export default function FilePane({
                   </span>
                 </td>
                 <td className="files-muted">—</td>
-                <td>Parent directory</td>
+                <td />
               </tr>
             )}
             {rows.map((row) => {
