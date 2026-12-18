@@ -12,21 +12,19 @@ export default function RecentTransferItem({ item }: { item: CompletedTransfer }
 
   return (
     <li className="recent-transfer-item">
-      <FileIcon size={34} strokeWidth={1.5} aria-hidden="true" />
-      <div className="recent-transfer-details">
-        <span className="recent-transfer-name" title={item.name}>{item.name}</span>
-        <span className="recent-transfer-route">
-          <span>{item.source}</span>
-          <ArrowRight size={16} aria-label="to" />
-          <span>{item.destination}</span>
-        </span>
-      </div>
+      <FileIcon className="recent-transfer-icon" size={18} strokeWidth={1.6} aria-hidden="true" />
+      <span className="recent-transfer-name" title={item.name}>{item.name}</span>
+      <span className="recent-transfer-route" title={`${item.source} → ${item.destination}`}>
+        <span>{item.source}</span>
+        <ArrowRight size={13} aria-label="to" />
+        <span>{item.destination}</span>
+      </span>
       <span className="recent-transfer-size">{item.size}</span>
       <span className="recent-transfer-completed" role="img" aria-label="Completed">
-        <CircleCheck size={22} aria-hidden="true" />
+        <CircleCheck size={17} aria-hidden="true" />
       </span>
       <Link className="recent-transfer-files" to={url} aria-label={`Open destination for ${item.name}`}>
-        <Folder size={16} aria-hidden="true" /> Open folder
+        <Folder size={14} aria-hidden="true" /> Open folder
       </Link>
     </li>
   )

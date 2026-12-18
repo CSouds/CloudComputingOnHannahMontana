@@ -105,6 +105,10 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 
+.transfer-bar--flat {
+  box-shadow: none;
+}
+
 .transfer-bar--done {
   border-color: color-mix(in srgb, var(--status-success) 55%, var(--app-border));
 }
