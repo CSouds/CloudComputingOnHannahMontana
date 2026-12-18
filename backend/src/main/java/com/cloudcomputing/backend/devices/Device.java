@@ -3,7 +3,7 @@ package com.cloudcomputing.backend.devices;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 // Keep a device's stored identity independent of its current network address.
 // deviceType is laptop, desktop, or server, or null when the device did not report one.
