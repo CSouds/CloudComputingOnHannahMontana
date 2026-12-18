@@ -8,16 +8,22 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class DeviceRepository {
     private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
 
     // Keep registration SQL explicit instead of relying on generated persistence methods.
-    public DeviceRepository(JdbcTemplate jdbc) {
+    public DeviceRepository(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
     }
 
     // Persist the backend-assigned identity; insertion failures roll back the entire enrollment.
@@ -36,7 +42,7 @@ public class DeviceRepository {
                 FROM devices d
                 JOIN device_credentials c ON c.device_id = d.id
                 WHERE c.token_hash = ? AND c.revoked_at IS NULL AND d.revoked_at IS NULL
-                """, DeviceRepository::mapDevice, tokenHash).stream().findFirst();
+                """, this::mapDevice, tokenHash).stream().findFirst();
     }
 
     // List a group's active members in a stable order for display.
@@ -46,19 +52,21 @@ public class DeviceRepository {
                 FROM devices
                 WHERE group_id = ? AND revoked_at IS NULL
                 ORDER BY registered_at, id
-                """, DeviceRepository::mapDevice, groupId);
+                """, this::mapDevice, groupId);
     }
 
     // Record a heartbeat and hand over any pending update request exactly once.
     // Returns whether an update had been requested before this heartbeat.
-    public boolean recordHeartbeat(UUID deviceId, String agentVersion, Instant seenAt) {
+    public boolean recordHeartbeat(UUID deviceId, String agentVersion, JsonNode health, Instant seenAt) {
+        String healthJson = health == null ? null : health.toString();
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 UPDATE devices d
-                SET agent_version = ?, last_seen_at = ?, update_requested_at = NULL
+                SET agent_version = ?, last_seen_at = ?, update_requested_at = NULL,
+                    health_snapshot = COALESCE(CAST(? AS jsonb), d.health_snapshot)
                 FROM (SELECT id, update_requested_at FROM devices WHERE id = ? FOR UPDATE) previous
                 WHERE d.id = previous.id
                 RETURNING previous.update_requested_at IS NOT NULL
-                """, Boolean.class, agentVersion, Timestamp.from(seenAt), deviceId));
+                """, Boolean.class, agentVersion, Timestamp.from(seenAt), healthJson, deviceId));
     }
 
     // Flag an active device in the given group for update; returns false if no such device exists.
@@ -70,12 +78,23 @@ public class DeviceRepository {
     }
 
     // Convert one devices row into the shared record used by registration and listing.
-    private static Device mapDevice(ResultSet row, int index) throws SQLException {
+    private Device mapDevice(ResultSet row, int index) throws SQLException {
         return new Device(row.getObject("id", UUID.class), row.getObject("group_id", UUID.class),
                 row.getString("display_name"), row.getString("device_type"),
                 row.getTimestamp("registered_at").toInstant(), instant(row, "revoked_at"),
                 row.getString("agent_version"), instant(row, "last_seen_at"),
-                instant(row, "update_requested_at"));
+                instant(row, "update_requested_at"), readHealth(row));
+    }
+
+    // Parse the JSONB snapshot into structured JSON for the API response.
+    private JsonNode readHealth(ResultSet row) throws SQLException {
+        String json = row.getString("health_snapshot");
+        if (json == null) return null;
+        try {
+            return objectMapper.readTree(json);
+        } catch (JsonProcessingException error) {
+            throw new SQLException("Stored device health snapshot is not valid JSON.", error);
+        }
     }
 
     // Read an optional timestamp column.

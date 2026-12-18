@@ -50,7 +50,7 @@ public class DeviceService {
             var registeredAt = clock.instant();
             // Assign identity during enrollment so a new agent only needs its invitation and name.
             var device = new Device(UUID.randomUUID(), groupId, request.displayName().strip(),
-                    request.deviceType(), registeredAt, null, null, null, null);
+                    request.deviceType(), registeredAt, null, null, null, null, null);
             devices.insert(device);
 
             String deviceToken = tokens.generateToken();
@@ -68,7 +68,7 @@ public class DeviceService {
                 .map(device -> new DeviceSummary(device.id(), device.displayName(),
                         device.deviceType(), device.registeredAt(), device.agentVersion(),
                         device.lastSeenAt() != null && device.lastSeenAt().isAfter(onlineSince),
-                        device.updateRequestedAt() != null))
+                        device.updateRequestedAt() != null, device.healthSnapshot()))
                 .toList();
         return new GroupDevicesResponse(caller.id(), members);
     }
@@ -77,7 +77,7 @@ public class DeviceService {
     public HeartbeatResponse heartbeat(String authorization, HeartbeatRequest request) {
         Device caller = authenticate(authorization);
         return new HeartbeatResponse(
-                devices.recordHeartbeat(caller.id(), request.agentVersion(), clock.instant()));
+                devices.recordHeartbeat(caller.id(), request.agentVersion(), request.health(), clock.instant()));
     }
 
     // Ask a device in the caller's own group to update on its next heartbeat.

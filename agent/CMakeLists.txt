@@ -38,6 +38,7 @@ add_executable(FileTransfer
     src/platform/process.cpp
     src/platform/files.cpp
     src/health/health.cpp
+    src/server/http_server.cpp
     src/server/server.cpp
 )
 

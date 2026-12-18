@@ -72,6 +72,25 @@ class DeviceStatusTests {
                 .andExpect(jsonPath("$.devices[1].online").value(false));
     }
 
+    // Health JSON from the agent is retained and returned as structured device data.
+    @Test
+    void heartbeatStoresAndListsHealthSnapshot() throws Exception {
+        var laptop = insertDevice(groupId, "Laptop");
+        mvc.perform(post("/devices/heartbeat")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + laptop.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"agentVersion":"abc1234","health":{"hostname":"lab-pc","os":"Linux","uptimeSeconds":3600,"cpu":{"cores":8,"usagePercent":25.5,"loadAverage1m":1.2},"memory":{"totalBytes":16000,"availableBytes":8000},"disks":[{"mount":"/","totalBytes":50000,"availableBytes":20000}]}}
+                        """))
+                .andExpect(status().isOk());
+
+        list(laptop.token())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.devices[0].health.hostname").value("lab-pc"))
+                .andExpect(jsonPath("$.devices[0].health.cpu.usagePercent").value(25.5))
+                .andExpect(jsonPath("$.devices[0].health.disks[0].mount").value("/"));
+    }
+
     // A requested update shows as pending, reaches the agent on one heartbeat, and is then cleared.
     @Test
     void updateRequestIsDeliveredOnce() throws Exception {
