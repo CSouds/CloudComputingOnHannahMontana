@@ -280,7 +280,6 @@ function FolderPicker({ device }: { device: Device }) {
     <>
       {/* Keep the shared-folders panel at a fixed height so adding or removing shares never shifts the picker below. */}
       <div className="shares-current">
-        <h3>Shared from this device</h3>
         <ul aria-label="Shared folders">
           {sharedList.length === 0 ? (
             <li className="shares-empty devices-muted">Nothing shared yet</li>
