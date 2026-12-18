@@ -191,6 +191,24 @@ Json Queue::command(const Json& command) {
     const auto action = command.at("action").get<std::string>();
     if (action == "pause") {
         state["paused"] = command.at("paused").get<bool>();
+    } else if (action == "clear") {
+        auto& jobs = state.at("jobs").get_ref<Json::array_t&>();
+        if (command.contains("id")) {
+            auto& job = find(command.at("id"));
+            if (!finished(job)) throw Failure(409, "That action is unavailable for this transfer.");
+            const auto index = static_cast<std::size_t>(&job - jobs.data());
+            jobs.erase(jobs.begin() + index);
+        } else {
+            const auto scope = command.value("scope", std::string("all"));
+            if (scope != "all" && scope != "completed" && scope != "unsuccessful")
+                throw Failure(400, "Invalid clear scope.");
+            jobs.erase(std::remove_if(jobs.begin(), jobs.end(), [&](const Json& job) {
+                const auto& jobState = job.at("state");
+                if (scope == "completed") return jobState == "completed";
+                if (scope == "unsuccessful") return jobState == "failed" || jobState == "canceled";
+                return finished(job);
+            }), jobs.end());
+        }
     } else {
         auto& job = find(command.at("id"));
         if (action == "cancel" && job.at("state") == "active") {
