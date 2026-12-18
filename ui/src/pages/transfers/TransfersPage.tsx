@@ -1,3 +1,4 @@
+import AppNotice from '../../layout/AppNotice'
 import { useState, useSyncExternalStore } from 'react'
 import {
   cancelCopy, copyNext, getTransferError, getTransfers, pauseTransfers, retryTransfer, subscribeTransfers,
@@ -25,7 +26,7 @@ export default function TransfersPage() {
 
   return (
     <div className="lan-panel">
-      {(error ?? loadError) && <p role="alert">{error ?? loadError}</p>}
+      {(error ?? loadError) && <AppNotice>{error ?? loadError}</AppNotice>}
       {(active || waiting.length > 0 || transfers?.paused) && (
         <section>
           <div className="lan-toolbar">

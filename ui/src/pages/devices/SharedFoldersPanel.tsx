@@ -1,3 +1,4 @@
+import AppNotice from '../../layout/AppNotice'
 import { ArrowLeft, ArrowUp, ChevronRight, CornerLeftUp, Folder, FolderClosed, X } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import type { Device } from '../../services/devices'
@@ -49,7 +50,7 @@ function RemoteShares({ device }: { device: Device }) {
     <>
       <p className="shares-hint">Shared folders on other devices are managed from that device.</p>
       {!device.online && <p className="devices-muted">{device.displayName} is offline, so its shared folders can't be listed.</p>}
-      {error && <p className="devices-error">{error}</p>}
+      {error && <AppNotice>{error}</AppNotice>}
       {folders && folders.length === 0 && <p className="devices-muted">Nothing is shared from {device.displayName} yet.</p>}
       {folders && folders.length > 0 && (
         <ul className="shares-list" aria-label="Shared folders">
@@ -285,7 +286,7 @@ function FolderPicker({ device }: { device: Device }) {
         />
       </div>
 
-      {error && <p className="devices-error">{error}</p>}
+      {error && <AppNotice>{error}</AppNotice>}
 
       <ul className="shares-list" role="listbox" aria-label="Folders" aria-multiselectable="true" tabIndex={0} onKeyDown={onListKeyDown}>
         {parentPath !== null && (

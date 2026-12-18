@@ -2,10 +2,6 @@
   color: var(--app-text-muted);
 }
 
-.devices-error {
-  color: #ff6b6b;
-}
-
 .devices-layout {
   display: grid;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
@@ -284,7 +280,8 @@
 }
 
 .shares-list {
-  max-height: 340px;
+  height: clamp(180px, 37vh, 340px);
+  scrollbar-gutter: stable;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -452,6 +449,9 @@
 }
 
 .shares-actions strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-right: auto;
 }
 

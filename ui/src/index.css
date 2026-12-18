@@ -159,6 +159,7 @@ body {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overflow-x: hidden;
   padding: 24px;
 }
@@ -168,13 +169,29 @@ body {
   overflow-wrap: anywhere;
 }
 
-.transfer-activity {
+.main-content:has(> .files) {
+  height: 100%;
+}
+
+.app-notices {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
-  margin: 0 16px 0 auto;
-  padding-left: 16px;
-  color: inherit;
+  margin: 0 18px;
+  max-height: 60px;
+  overflow: auto;
   font-size: 0.875rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.app-notices > div {
+  min-width: 0;
+}
+
+.app-notices a {
+  color: inherit;
+  font-weight: 600;
 }

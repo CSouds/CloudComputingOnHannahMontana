@@ -87,8 +87,6 @@ export function subscribeTransfers(listener: () => void) {
 
 export const getTransfers = () => snapshot
 export const getTransferError = () => error
-export const getActiveTransfer = () => snapshot?.jobs.find((job) => job.state === 'active') ?? null
-export const subscribeActiveTransfer = subscribeTransfers
 
 function file(job: TransferJob): TransferFile {
   return {

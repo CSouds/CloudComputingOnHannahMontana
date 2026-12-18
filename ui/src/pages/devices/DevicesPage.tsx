@@ -1,3 +1,4 @@
+import AppNotice from '../../layout/AppNotice'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getLatestAgentVersion, isUpToDate } from '../../services/agentVersion'
@@ -58,13 +59,13 @@ export default function DevicesPage() {
     }
   }
 
-  if (!result) return error ? <p>{error}</p> : null
+  if (!result) return <AppNotice>{error}</AppNotice>
 
   const selected = result.devices.find((device) => device.id === selectedId) ?? null
 
   return (
     <section>
-      {error && <p className="devices-error">{error}</p>}
+      {error && <AppNotice>{error}</AppNotice>}
       <div className="devices-layout">
         <ul className="devices-list" aria-label="Devices">
           {result.devices.map((device) => {
