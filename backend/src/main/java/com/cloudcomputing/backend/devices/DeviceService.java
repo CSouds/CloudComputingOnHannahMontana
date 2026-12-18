@@ -21,6 +21,9 @@ public class DeviceService {
     // Agents heartbeat every 10 seconds; allow a few missed beats before showing offline.
     private static final Duration ONLINE_WINDOW = Duration.ofSeconds(30);
 
+    // Matches the admin command's default invitation lifetime.
+    private static final int INVITATION_MINUTES = 10;
+
     private final DeviceRepository devices;
     private final DeviceCredentialRepository credentials;
     private final InvitationService invitations;
@@ -83,6 +86,13 @@ public class DeviceService {
         if (!devices.requestUpdate(deviceId, caller.groupId(), clock.instant())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such device in your group.");
         }
+    }
+
+    // Let a registered device invite another device into its own group, valid for 10 minutes.
+    public InvitationResponse createInvitation(String authorization) {
+        Device caller = authenticate(authorization);
+        var invitation = invitations.createInvitation(caller.groupId(), INVITATION_MINUTES);
+        return new InvitationResponse(invitation.token(), invitation.expiresAt());
     }
 
     // Resolve a Bearer device token to its active device, or reject it with one generic error.

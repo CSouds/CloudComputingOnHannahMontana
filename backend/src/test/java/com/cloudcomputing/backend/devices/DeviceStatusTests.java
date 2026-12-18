@@ -48,6 +48,7 @@ class DeviceStatusTests {
         for (UUID id : new UUID[] {groupId, otherGroupId}) {
             jdbc.update("DELETE FROM device_credentials WHERE device_id IN (SELECT id FROM devices WHERE group_id = ?)", id);
             jdbc.update("DELETE FROM devices WHERE group_id = ?", id);
+            jdbc.update("DELETE FROM registration_invitations WHERE group_id = ?", id);
             jdbc.update("DELETE FROM groups WHERE id = ?", id);
         }
     }
@@ -120,6 +121,29 @@ class DeviceStatusTests {
         // Assert
         beat.andExpect(status().isUnauthorized());
         update.andExpect(status().isUnauthorized());
+    }
+
+    // A device's invitation registers a new device into the inviting device's group.
+    @Test
+    void invitationJoinsCallersGroup() throws Exception {
+        // Arrange
+        var laptop = insertDevice(groupId, "Laptop");
+        String body = mvc.perform(post("/devices/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + laptop.token()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.expiresAt").exists())
+                .andReturn().getResponse().getContentAsString();
+        String invitation = body.replaceAll(".*\"invitationToken\":\"([^\"]+)\".*", "$1");
+
+        // Act
+        var registration = mvc.perform(post("/devices/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"Desktop\",\"invitationToken\":\"" + invitation + "\"}"));
+
+        // Assert
+        registration.andExpect(status().isCreated())
+                .andExpect(jsonPath("$.groupId").value(groupId.toString()));
+        mvc.perform(post("/devices/invitations")).andExpect(status().isUnauthorized());
     }
 
     // The local UI must be allowed to send its token when pressing Update.

@@ -26,5 +26,10 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("POST")
                 .allowedHeaders("Authorization");
+        // Let the UI's Register button create an invitation for another device.
+        registry.addMapping("/devices/invitations")
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("POST")
+                .allowedHeaders("Authorization");
     }
 }

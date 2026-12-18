@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NoticeTarget } from './AppNotice'
 import TransferDock from './TransferDock'
+import RegisterButton from './RegisterButton'
 import type { FileClipboard } from '../services/files.types'
 import { mainRoutes, settingsRoute } from '../routes'
 
@@ -56,10 +57,13 @@ export default function AppLayout() {
 
       <header className="topbar">
         <h1>{title}</h1>
-        {/* Reserve a consistent account entry point until account features are available. */}
-        <button className="account-button" type="button" disabled aria-label="Account" title="Accounts coming soon">
-          <UserRound size={20} aria-hidden="true" />
-        </button>
+        <div className="topbar-actions">
+          <RegisterButton />
+          {/* Reserve a consistent account entry point until account features are available. */}
+          <button className="account-button" type="button" disabled aria-label="Account" title="Accounts coming soon">
+            <UserRound size={20} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <main className="main" ref={mainRef}>

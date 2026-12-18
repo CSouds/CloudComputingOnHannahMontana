@@ -153,6 +153,105 @@ body {
   cursor: default;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Register issues an invitation token for adding another device to this group. */
+.register {
+  position: relative;
+}
+
+.register-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--accent-base);
+  color: var(--accent-contrast);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.register-button:hover:not(:disabled) {
+  background: var(--accent-bright);
+}
+
+.register-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.register-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 340px;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.register-popover p {
+  margin: 0;
+}
+
+.register-hint {
+  color: var(--app-text-muted);
+  font-size: 0.875rem;
+}
+
+.register-error {
+  font-size: 0.875rem;
+}
+
+.register-token {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+}
+
+.register-token code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+}
+
+.register-token button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text);
+  cursor: pointer;
+}
+
+.register-token button:hover {
+  background: var(--app-hover);
+}
+
 /* Only page content scrolls vertically; its inner layout scales to the available width. */
 .main {
   grid-area: main;

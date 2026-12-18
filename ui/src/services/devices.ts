@@ -55,6 +55,28 @@ export async function requestUpdate(deviceId: string): Promise<void> {
   }
 }
 
+// Mirrors the backend's InvitationResponse record.
+export interface Invitation {
+  invitationToken: string
+  expiresAt: string
+}
+
+// Creates a single-use invitation that registers another device into this device's group.
+export async function createInvitation(): Promise<Invitation> {
+  if (!deviceToken) {
+    throw new Error('VITE_DEVICE_TOKEN is not set in ui/.env.local.')
+  }
+
+  const response = await fetch(`${backendUrl}/devices/invitations`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${deviceToken}` },
+  })
+  if (!response.ok) {
+    throw new Error(`Could not create an invitation (HTTP ${response.status}).`)
+  }
+  return response.json()
+}
+
 // Devices whose agent checked in recently, as a set for quick lookups.
 export function getOnlineDeviceIds(devices: Device[]): Set<string> {
   return new Set(devices.filter((device) => device.online).map((device) => device.id))
