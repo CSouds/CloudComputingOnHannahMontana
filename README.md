@@ -168,10 +168,12 @@ Use this HTTP setup on a trusted LAN. The transfer stays between the source and
 destination agents.
 
 Rebuild both agents and the UI for folder copies and permission editing. In
-**Devices**, select **This device**, check each folder to share, and choose
-**Save changes**. Other group members can read a shared folder. Check **Allow
-paste** beside a destination folder to let them add files and subfolders. You
-can change this later without removing the share.
+**Devices**, select **This device**, click a folder (Shift-click or
+Command/Ctrl-click to pick several), and choose **Share folders**. Double-click
+a folder to open it, or type a path in the bar at the top. New shares are
+**Read only**: other group members can read them. Turn **Read only** off to let
+them add files and subfolders. Everything you share is listed under **Shared
+from this device**, where you can jump to it, change Read only, or stop sharing.
 
 In **Files**, select files, subfolders, or a whole share. Use Command-click
 or Ctrl-click to select multiple items. Choose **Copy**, open a writable folder

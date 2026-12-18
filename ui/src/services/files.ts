@@ -28,7 +28,7 @@ function uniqueName(path: string, taken: Set<string>) {
   return name
 }
 
-// A missing path means unshared. A selected path can independently allow pastes.
+// Shared folder path -> writable. A missing path means unshared; false means read only.
 export function shareSelection(shares: Share[]) {
   const selection = new Map<string, boolean>()
   for (const share of shares) {

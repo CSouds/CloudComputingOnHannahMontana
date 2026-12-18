@@ -427,7 +427,7 @@ export default function FilesPage() {
             </strong>
             <span>Copied from {clipboard.location.join(' / ')}</span>
             {place.share && !place.share.writable && place.deviceId !== clipboard.deviceId && (
-              <span>Read-only. Enable Allow paste on {currentDevice?.displayName} in Devices.</span>
+              <span>Read only. Turn off Read only for this folder on {currentDevice?.displayName} in Devices.</span>
             )}
           </div>
           <button
