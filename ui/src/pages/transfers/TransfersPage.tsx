@@ -27,40 +27,44 @@ export default function TransfersPage() {
   return (
     <div className="lan-panel">
       {(error ?? loadError) && <AppNotice>{error ?? loadError}</AppNotice>}
-      {(active || waiting.length > 0 || transfers?.paused) && (
-        <section>
-          <div className="lan-toolbar">
-            <h2>{transfers?.paused ? 'Transfers paused' : 'Copying'}</h2>
-            {(transfers?.paused || waiting.length > 1) && (
-              <button type="button" onClick={() => void run(() => pauseTransfers(!transfers?.paused))}>
-                {transfers?.paused ? 'Resume' : 'Pause after current copy'}
-              </button>
-            )}
-          </div>
-          <ul className="lan-list">
-            {active && (
-              <li>
-                <strong>{active.name}</strong>
-                <span>{active.source} → {active.destination}</span>
-                <progress aria-label="Copy progress" value={active.total ? active.received : undefined} max={active.total || 1} />
-                <span>{formatBytes(active.received)}{active.total > 0 && ' / ' + formatBytes(active.total)}</span>
-                <button type="button" onClick={() => void run(() => cancelCopy(active.id))}>Cancel copy</button>
-              </li>
-            )}
-            {waiting.map((job, index) => (
-              <li key={job.id}>
-                <strong>{job.name}</strong>
-                <span>{job.source} → {job.destination}</span>
-                <span>{active || index > 0 || transfers?.paused ? 'Waiting' : 'Starting…'}</span>
-                {index > 0 && !transfers?.paused && (
-                  <button type="button" onClick={() => void run(() => copyNext(job.id))}>Copy next</button>
-                )}
-                <button type="button" onClick={() => void run(() => cancelCopy(job.id))}>Cancel</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section className="lan-active">
+        <div className="lan-toolbar">
+          <h2>{transfers?.paused ? 'Transfers paused' : 'Active transfers'}</h2>
+          <button
+            type="button"
+            disabled={!transfers?.paused && waiting.length <= 1}
+            onClick={() => void run(() => pauseTransfers(!transfers?.paused))}
+          >
+            {transfers?.paused ? 'Resume' : 'Pause after current copy'}
+          </button>
+        </div>
+        <ul className="lan-list">
+          {!active && waiting.length === 0 && (
+            <li className="lan-empty">No active or queued transfers.</li>
+          )}
+          {active && (
+            <li>
+              <strong>{active.name}</strong>
+              <span>{active.source} → {active.destination}</span>
+              <progress aria-label="Copy progress" value={active.total ? active.received : undefined} max={active.total || 1} />
+              <span>{formatBytes(active.received)}{active.total > 0 && ' / ' + formatBytes(active.total)}</span>
+              <button type="button" onClick={() => void run(() => cancelCopy(active.id))}>Cancel copy</button>
+            </li>
+          )}
+          {waiting.map((job, index) => (
+            <li key={job.id}>
+              <strong>{job.name}</strong>
+              <span>{job.source} → {job.destination}</span>
+              <span>{active || index > 0 || transfers?.paused ? 'Waiting' : 'Starting…'}</span>
+              {index > 0 && !transfers?.paused && (
+                <button type="button" onClick={() => void run(() => copyNext(job.id))}>Copy next</button>
+              )}
+              <button type="button" onClick={() => void run(() => cancelCopy(job.id))}>Cancel</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <RecentTransfers preview={false} />
       {!!unsuccessful?.length && (
         <section>
           <h2>Unsuccessful transfers</h2>
@@ -75,7 +79,6 @@ export default function TransfersPage() {
           </ul>
         </section>
       )}
-      <RecentTransfers preview={false} />
     </div>
   )
 }
