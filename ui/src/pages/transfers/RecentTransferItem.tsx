@@ -1,9 +1,15 @@
-import { ArrowRight, CircleCheck, Folder } from 'lucide-react'
+import { ArrowRight, CircleCheck, Folder, X } from 'lucide-react'
 import { Link } from 'react-router'
 import type { CompletedTransfer } from '../../services/transfers'
 import getTransferIcon from './getTransferIcon'
 
-export default function RecentTransferItem({ item }: { item: CompletedTransfer }) {
+interface RecentTransferItemProps {
+  item: CompletedTransfer
+  clearing?: boolean
+  onClear?: () => void
+}
+
+export default function RecentTransferItem({ item, clearing = false, onClear }: RecentTransferItemProps) {
   const target = item.destinationLocation
   const url = target?.share ? '/files?' + new URLSearchParams({
     deviceId: target.device, shareId: target.share, path: target.path,
@@ -26,6 +32,18 @@ export default function RecentTransferItem({ item }: { item: CompletedTransfer }
       <Link className="recent-transfer-files" to={url} aria-label={`Open destination for ${item.name}`}>
         <Folder size={14} aria-hidden="true" /> Open folder
       </Link>
+      {onClear && (
+        <button
+          type="button"
+          className="recent-transfer-clear"
+          disabled={clearing}
+          onClick={onClear}
+          aria-label={`Clear ${item.name}`}
+          title="Clear"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
     </li>
   )
 }

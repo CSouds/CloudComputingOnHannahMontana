@@ -18,6 +18,11 @@
   padding: 12px 0 8px;
 }
 
+.recent-transfers--history .recent-transfers-header {
+  padding: 0;
+  margin-bottom: 0.75rem;
+}
+
 .recent-transfers-header h2 {
   margin: 0;
   font-size: 1.25rem;
@@ -41,7 +46,7 @@
 /* Single-line, compact row for past transfers across Home and Transfers. */
 .recent-transfer-item {
   display: grid;
-  grid-template-columns: 20px minmax(110px, 1.3fr) minmax(110px, 1fr) 76px 18px auto;
+  grid-template-columns: 20px minmax(110px, 1.3fr) minmax(110px, 1fr) 76px 18px auto 28px;
   align-items: center;
   gap: 12px;
   min-height: 44px;
@@ -126,6 +131,54 @@
   color: var(--accent-bright);
 }
 
+.recent-transfers-clear {
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--app-surface);
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+.recent-transfers-clear:enabled {
+  cursor: pointer;
+}
+
+.recent-transfers-clear:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.recent-transfers-clear:enabled:hover {
+  background: var(--app-hover);
+  border-color: var(--accent-base);
+}
+
+.recent-transfer-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.recent-transfer-clear:hover:not(:disabled) {
+  background: var(--app-hover);
+  color: var(--app-text);
+}
+
+.recent-transfer-clear:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .recent-transfers-history-link:hover,
 .recent-transfers-empty a:hover {
   text-decoration: underline;
@@ -145,7 +198,7 @@
 
 @media (max-width: 820px) {
   .recent-transfer-item {
-    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 0.8fr) auto 18px auto;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 0.8fr) auto 18px auto 28px;
     gap: 8px;
   }
 }

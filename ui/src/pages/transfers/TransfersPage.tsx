@@ -1,9 +1,11 @@
+import { X } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import AppNotice from '../../layout/AppNotice'
 import TransferBarCard from '../../layout/TransferBarCard'
 import '../../layout/TransferDock.css'
 import {
-  cancelCopy, copyNext, getTransferError, getTransfers, pauseTransfers, retryTransfer, subscribeTransfers,
+  cancelCopy, clearTransfer, clearTransfers, copyNext, getTransferError, getTransfers,
+  pauseTransfers, retryTransfer, subscribeTransfers,
 } from '../../services/transfers'
 import RecentTransfers from './RecentTransfers'
 import '../files/Lan.css'
@@ -12,6 +14,8 @@ export default function TransfersPage() {
   const transfers = useSyncExternalStore(subscribeTransfers, getTransfers)
   const loadError = useSyncExternalStore(subscribeTransfers, getTransferError)
   const [error, setError] = useState<string | null>(null)
+  const [clearingAllUnsuccessful, setClearingAllUnsuccessful] = useState(false)
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const active = transfers?.jobs.find((job) => job.state === 'active')
   const waiting = transfers?.jobs.filter((job) => job.state === 'queued') ?? []
   const unsuccessful = transfers?.jobs.filter((job) => job.state === 'failed' || job.state === 'canceled')
@@ -22,6 +26,28 @@ export default function TransfersPage() {
       await command()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The transfer command failed.')
+    }
+  }
+
+  async function runRowClear(id: string) {
+    setBusyIds((prev) => new Set(prev).add(id))
+    try {
+      await run(() => clearTransfer(id))
+    } finally {
+      setBusyIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+    }
+  }
+
+  async function runClearAllUnsuccessful() {
+    setClearingAllUnsuccessful(true)
+    try {
+      await run(() => clearTransfers('unsuccessful'))
+    } finally {
+      setClearingAllUnsuccessful(false)
     }
   }
 
@@ -89,10 +115,20 @@ export default function TransfersPage() {
           </div>
         )}
       </section>
-      <RecentTransfers preview={false} />
+      <RecentTransfers preview={false} onError={setError} />
       {!!unsuccessful?.length && (
         <section>
-          <h2>Unsuccessful transfers</h2>
+          <div className="lan-toolbar">
+            <h2>Unsuccessful transfers</h2>
+            <button
+              type="button"
+              disabled={clearingAllUnsuccessful}
+              onClick={() => void runClearAllUnsuccessful()}
+              aria-label="Clear all unsuccessful transfers"
+            >
+              Clear all
+            </button>
+          </div>
           <ul className="lan-list">
             {unsuccessful.map((job) => (
               <li key={job.id} className="lan-unsuccessful-row">
@@ -101,6 +137,16 @@ export default function TransfersPage() {
                 {job.state === 'failed' && (
                   <button type="button" onClick={() => void run(() => retryTransfer(job.id))}>Retry</button>
                 )}
+                <button
+                  type="button"
+                  className="lan-clear-btn"
+                  disabled={busyIds.has(job.id) || clearingAllUnsuccessful}
+                  onClick={() => void runRowClear(job.id)}
+                  aria-label={`Clear ${job.name}`}
+                  title="Clear"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>
