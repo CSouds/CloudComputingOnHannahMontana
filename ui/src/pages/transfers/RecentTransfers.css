@@ -15,12 +15,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 0;
+  padding: 12px 0 8px;
 }
 
 .recent-transfers-header h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 600;
 }
 
@@ -38,55 +38,65 @@
   padding: 0;
 }
 
+/* Single-line, compact row for past transfers across Home and Transfers. */
 .recent-transfer-item {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 100px 22px auto;
+  grid-template-columns: 20px minmax(110px, 1.3fr) minmax(110px, 1fr) 76px 18px auto;
   align-items: center;
-  gap: 16px;
-  min-height: 80px;
-  padding: 16px 0;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
 }
 
 .recent-transfer-item + .recent-transfer-item {
   border-top: 1px solid var(--app-border);
 }
 
-.recent-transfer-details {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+.recent-transfer-icon {
+  color: var(--app-text-muted);
 }
 
 .recent-transfer-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .recent-transfer-route {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  overflow-wrap: anywhere;
-  font-size: 0.875rem;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.recent-transfer-route span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-transfer-route svg {
+  flex: none;
 }
 
 .recent-transfer-size {
   text-align: right;
+  color: var(--app-text-muted);
   font-variant-numeric: tabular-nums;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
 .recent-transfer-completed {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  white-space: nowrap;
+  justify-content: center;
 }
 
 .recent-transfer-completed svg {
@@ -98,10 +108,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 10px;
-  font-size: 0.875rem;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 0.8125rem;
   border: 1px solid var(--app-border);
   background: var(--app-surface);
   border-radius: 6px;
@@ -124,7 +134,7 @@
 /* Keep the first-use prompt small and direct instead of adding an empty dashboard illustration. */
 .recent-transfers-empty {
   margin: 0;
-  padding: 24px 0;
+  padding: 16px 0;
   color: var(--app-text-muted);
 }
 
@@ -133,14 +143,9 @@
   text-decoration: none;
 }
 
-/* Keep sizes, completion checks, and Files aligned on the right even in narrow layouts. */
-@media (max-width: 1100px) {
+@media (max-width: 820px) {
   .recent-transfer-item {
-    grid-template-columns: 36px minmax(0, 1fr) auto 22px auto;
-    gap: 12px;
-  }
-
-  .recent-transfer-size {
-    font-size: 0.875rem;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 0.8fr) auto 18px auto;
+    gap: 8px;
   }
 }

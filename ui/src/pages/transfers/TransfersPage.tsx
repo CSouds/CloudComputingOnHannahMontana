@@ -1,9 +1,10 @@
-import AppNotice from '../../layout/AppNotice'
 import { useState, useSyncExternalStore } from 'react'
+import AppNotice from '../../layout/AppNotice'
+import TransferBarCard from '../../layout/TransferBarCard'
+import '../../layout/TransferDock.css'
 import {
   cancelCopy, copyNext, getTransferError, getTransfers, pauseTransfers, retryTransfer, subscribeTransfers,
 } from '../../services/transfers'
-import { formatBytes } from '../../services/lan'
 import RecentTransfers from './RecentTransfers'
 import '../files/Lan.css'
 
@@ -38,31 +39,55 @@ export default function TransfersPage() {
             {transfers?.paused ? 'Resume' : 'Pause after current copy'}
           </button>
         </div>
-        <ul className="lan-list">
-          {!active && waiting.length === 0 && (
-            <li className="lan-empty">No active or queued transfers.</li>
-          )}
-          {active && (
-            <li>
-              <strong>{active.name}</strong>
-              <span>{active.source} → {active.destination}</span>
-              <progress aria-label="Copy progress" value={active.total ? active.received : undefined} max={active.total || 1} />
-              <span>{formatBytes(active.received)}{active.total > 0 && ' / ' + formatBytes(active.total)}</span>
-              <button type="button" onClick={() => void run(() => cancelCopy(active.id))}>Cancel copy</button>
-            </li>
-          )}
-          {waiting.map((job, index) => (
-            <li key={job.id}>
-              <strong>{job.name}</strong>
-              <span>{job.source} → {job.destination}</span>
-              <span>{active || index > 0 || transfers?.paused ? 'Waiting' : 'Starting…'}</span>
-              {index > 0 && !transfers?.paused && (
-                <button type="button" onClick={() => void run(() => copyNext(job.id))}>Copy next</button>
-              )}
-              <button type="button" onClick={() => void run(() => cancelCopy(job.id))}>Cancel</button>
-            </li>
-          ))}
-        </ul>
+        {!active && waiting.length === 0 ? (
+          <p className="lan-empty">No active or queued transfers.</p>
+        ) : (
+          <div className="lan-bars">
+            {active && (
+              <TransferBarCard
+                flat
+                bar={{
+                  name: active.name,
+                  folder: active.folder,
+                  route: `${active.source} → ${active.destination}`,
+                  state: active.state,
+                  received: active.received,
+                  total: active.total,
+                }}
+                onAction={() => void run(() => cancelCopy(active.id))}
+                actionLabel={`Cancel ${active.name}`}
+                actionTitle="Cancel copy"
+              />
+            )}
+            {waiting.map((job, index) => (
+              <TransferBarCard
+                key={job.id}
+                flat
+                bar={{
+                  name: job.name,
+                  folder: job.folder,
+                  route: `${job.source} → ${job.destination}`,
+                  state: job.state,
+                  received: job.received,
+                  total: job.total,
+                  waitingLabel: active || index > 0 || transfers?.paused ? 'Queued' : 'Starting…',
+                }}
+                extraAction={index > 0 && !transfers?.paused ? (
+                  <button
+                    type="button"
+                    className="lan-inline-btn"
+                    onClick={() => void run(() => copyNext(job.id))}
+                  >
+                    Copy next
+                  </button>
+                ) : undefined}
+                onAction={() => void run(() => cancelCopy(job.id))}
+                actionLabel={`Cancel ${job.name}`}
+                actionTitle="Cancel"
+              />
+            ))}
+          </div>
+        )}
       </section>
       <RecentTransfers preview={false} />
       {!!unsuccessful?.length && (
@@ -70,10 +95,12 @@ export default function TransfersPage() {
           <h2>Unsuccessful transfers</h2>
           <ul className="lan-list">
             {unsuccessful.map((job) => (
-              <li key={job.id}>
-                <strong>{job.name}</strong>
-                <span>{job.error ?? 'Canceled'}</span>
-                {job.state === 'failed' && <button type="button" onClick={() => void run(() => retryTransfer(job.id))}>Retry</button>}
+              <li key={job.id} className="lan-unsuccessful-row">
+                <strong className="lan-row-name" title={job.name}>{job.name}</strong>
+                <span className="lan-row-error" title={job.error ?? 'Canceled'}>{job.error ?? 'Canceled'}</span>
+                {job.state === 'failed' && (
+                  <button type="button" onClick={() => void run(() => retryTransfer(job.id))}>Retry</button>
+                )}
               </li>
             ))}
           </ul>

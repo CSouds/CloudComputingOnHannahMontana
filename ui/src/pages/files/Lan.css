@@ -1,47 +1,77 @@
 .lan-panel {
   display: grid;
-  gap: 1rem;
-  margin-block: 1rem;
+  gap: 1.25rem;
+  margin-block: 0.5rem;
 }
 
 .lan-panel h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
-.lan-toolbar,
-.lan-list > li {
+.lan-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.7rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
-.lan-toolbar label {
+.lan-bars {
   display: flex;
-  align-items: center;
-  gap: 0.35rem;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .lan-list {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0.5rem 0 0;
 }
 
-.lan-list > li {
-  padding: 0.55rem 0;
-  border-bottom: 1px solid var(--line, currentColor);
-  overflow-wrap: anywhere;
+.lan-unsuccessful-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--app-border);
 }
 
-.lan-panel button,
-.lan-panel input:not([type="checkbox"]) {
-  border: 1px solid var(--line, currentColor);
-  border-radius: 0.35rem;
+.lan-row-name {
+  flex: none;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+}
+
+.lan-row-error {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #ef4444;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lan-panel button:not(.transfer-bar-dismiss) {
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
   color: inherit;
-  background: transparent;
-  padding: 0.35rem 0.6rem;
+  background: var(--app-surface);
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+.lan-inline-btn {
+  flex: none;
 }
 
 .lan-panel button:enabled {
@@ -49,17 +79,21 @@
 }
 
 .lan-panel button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
+  cursor: default;
 }
 
-.lan-panel button:enabled:hover {
-  background: var(--accent-soft);
+.lan-panel button:not(.transfer-bar-dismiss):enabled:hover {
+  background: var(--app-hover);
+  border-color: var(--accent-base);
 }
 
 .lan-active {
-  min-height: 96px;
+  min-height: 108px;
 }
 
 .lan-empty {
+  margin: 0;
+  padding: 16px 0;
   color: var(--app-text-muted);
 }
