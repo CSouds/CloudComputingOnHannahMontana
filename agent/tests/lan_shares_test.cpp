@@ -1,5 +1,6 @@
 #include "lan/shares.hpp"
 #include "lan/folders.hpp"
+#include "lan/transfers.hpp"
 
 #include <fstream>
 #include <future>
@@ -95,9 +96,63 @@ void testFolders() {
     }
 }
 
+void testQueueClear() {
+    TestDirectory state;
+    const auto op = [](const std::string& path) {
+        return lan::Json{
+            {"kind", "copy"}, {"source", "dev-a"}, {"sourceShare", "s1"}, {"sourcePath", path},
+            {"destination", "dev-b"}, {"destinationShare", "s2"}, {"destinationPath", ""},
+        };
+    };
+    lan::saveJson(state.path / "queue.json", {
+        {"paused", true},
+        {"nextId", 6},
+        {"jobs", lan::Json::array({
+            {{"id", "1"}, {"name", "done-1.txt"}, {"source", "A"}, {"destination", "B"}, {"operation", op("done-1.txt")}, {"state", "completed"}, {"received", 10}, {"total", 10}, {"completedAt", 100}},
+            {{"id", "2"}, {"name", "done-2.txt"}, {"source", "A"}, {"destination", "B"}, {"operation", op("done-2.txt")}, {"state", "completed"}, {"received", 20}, {"total", 20}, {"completedAt", 200}},
+            {{"id", "3"}, {"name", "fail.txt"}, {"source", "A"}, {"destination", "B"}, {"operation", op("fail.txt")}, {"state", "failed"}, {"received", 0}, {"total", 30}, {"error", "Offline"}},
+            {{"id", "4"}, {"name", "canceled.txt"}, {"source", "A"}, {"destination", "B"}, {"operation", op("canceled.txt")}, {"state", "canceled"}, {"received", 5}, {"total", 40}},
+            {{"id", "5"}, {"name", "waiting.txt"}, {"source", "A"}, {"destination", "B"}, {"operation", op("waiting.txt")}, {"state", "queued"}, {"received", 0}, {"total", 50}},
+        })},
+    });
+
+    lan::Queue queue(state.path, [](const std::string&, const lan::Json&, const std::string&) {
+        return lan::Json::object();
+    });
+
+    try {
+        queue.command({{"action", "clear"}, {"id", "5"}});
+        throw std::runtime_error("Cleared a queued transfer.");
+    } catch (const lan::Failure& failure) {
+        if (failure.status != 409) throw;
+    }
+
+    auto afterSingle = queue.command({{"action", "clear"}, {"id", "1"}});
+    if (afterSingle.at("jobs").size() != 4 || afterSingle.at("jobs")[0].at("id") != "2")
+        throw std::runtime_error("Single clear did not remove only job 1.");
+
+    auto afterCompleted = queue.command({{"action", "clear"}, {"scope", "completed"}});
+    if (afterCompleted.at("jobs").size() != 3)
+        throw std::runtime_error("Completed scope clear did not remove completed jobs.");
+
+    auto afterUnsuccessful = queue.command({{"action", "clear"}, {"scope", "unsuccessful"}});
+    if (afterUnsuccessful.at("jobs").size() != 1 || afterUnsuccessful.at("jobs")[0].at("id") != "5")
+        throw std::runtime_error("Unsuccessful scope clear did not preserve only queued job 5.");
+
+    queue.command({{"action", "cancel"}, {"id", "5"}});
+    auto afterAll = queue.command({{"action", "clear"}});
+    if (!afterAll.at("jobs").empty())
+        throw std::runtime_error("Default clear all did not clear all finished jobs.");
+
+    const auto persisted = lan::loadJson(state.path / "queue.json", {});
+    if (persisted.at("nextId") != 6 || !persisted.at("jobs").empty())
+        throw std::runtime_error("Queue state did not persist cleared jobs and nextId.");
+}
+
 int main() {
     try {
         testFolders();
+        testQueueClear();
         TestDirectory folder;
         write(folder.path / "notes.txt", "existing");
         const auto publish = [&](const std::string& data) {

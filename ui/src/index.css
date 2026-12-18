@@ -179,8 +179,22 @@ body {
   cursor: pointer;
 }
 
+.register-button {
+  transition: filter 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+/* Keep the accent fill on hover and lift the button off the bar so it stands out in every theme. */
 .register-button:hover:not(:disabled) {
-  background: var(--accent-bright);
+  filter: brightness(1.12);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent-base) 40%, transparent),
+    0 4px 12px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1px);
+}
+
+.register-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-base) 40%, transparent);
 }
 
 .register-button:disabled {

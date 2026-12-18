@@ -28,7 +28,7 @@
 .lan-list {
   list-style: none;
   padding: 0;
-  margin: 0.5rem 0 0;
+  margin: 0;
 }
 
 .lan-unsuccessful-row {
@@ -59,7 +59,7 @@
   white-space: nowrap;
 }
 
-.lan-panel button:not(.transfer-bar-dismiss) {
+.lan-panel button:not(.transfer-bar-dismiss, .recent-transfer-clear, .lan-clear-btn) {
   border: 1px solid var(--app-border);
   border-radius: 6px;
   color: inherit;
@@ -68,6 +68,25 @@
   font-size: 0.8125rem;
   padding: 5px 10px;
   white-space: nowrap;
+}
+
+.lan-clear-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.lan-clear-btn:hover:not(:disabled) {
+  background: var(--app-hover);
+  color: var(--app-text);
 }
 
 .lan-inline-btn {
@@ -83,7 +102,7 @@
   cursor: default;
 }
 
-.lan-panel button:not(.transfer-bar-dismiss):enabled:hover {
+.lan-panel button:not(.transfer-bar-dismiss, .recent-transfer-clear, .lan-clear-btn):enabled:hover {
   background: var(--app-hover);
   border-color: var(--accent-base);
 }
