@@ -1,0 +1,235 @@
+.bottom-dock {
+  position: fixed;
+  left: calc(var(--sidebar-width) + 24px);
+  right: 24px;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.app-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(760px, 100%);
+  pointer-events: none;
+}
+
+.app-notices:empty {
+  display: none;
+}
+
+.app-notices > div {
+  pointer-events: auto;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, #ef4444 45%, var(--app-border));
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font-size: 0.875rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  overflow-wrap: anywhere;
+}
+
+.app-notices a {
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+
+.transfer-dock {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  pointer-events: none;
+}
+
+/* Grid-row wrapper lets each bar expand from 0fr -> 1fr so older bars glide up smoothly. */
+.transfer-bar-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 6px;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: transfer-bar-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.transfer-bar-slot:first-child {
+  margin-top: 0;
+}
+
+.transfer-bar-slot > .transfer-bar {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.transfer-bar-slot--closing {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@keyframes transfer-bar-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transfer-bar-slot {
+    transition: none;
+    animation: none;
+  }
+}
+
+.transfer-bar {
+  pointer-events: auto;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.transfer-bar--done {
+  border-color: color-mix(in srgb, var(--status-success) 55%, var(--app-border));
+}
+
+.transfer-bar--error {
+  border-color: color-mix(in srgb, #ef4444 65%, var(--app-border));
+}
+
+.transfer-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.transfer-bar-icon {
+  flex: none;
+  color: var(--app-text-muted);
+}
+
+.transfer-bar-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.transfer-bar-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.transfer-bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-bar-route {
+  overflow: hidden;
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-bar-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  margin-left: auto;
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.transfer-bar-done-icon {
+  color: var(--status-success);
+}
+
+.transfer-bar-error-icon {
+  color: #ef4444;
+}
+
+.transfer-bar-error {
+  margin: 0;
+  color: #ef4444;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.transfer-bar-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-border) 65%, transparent);
+}
+
+.transfer-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-base);
+  transition: width 200ms linear;
+}
+
+.transfer-bar--done .transfer-bar-fill {
+  background: var(--status-success);
+}
+
+.transfer-bar-fill--indeterminate {
+  width: 35%;
+  animation: transfer-indeterminate 1.1s ease-in-out infinite;
+}
+
+@keyframes transfer-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.transfer-bar-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.transfer-bar-dismiss:hover {
+  background: var(--app-hover);
+  color: var(--app-text);
+}

@@ -1,58 +1,85 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useOutletContext, useSearchParams } from 'react-router'
+import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useOutletContext, useSearchParams } from 'react-router'
 import AppNotice from '../../layout/AppNotice'
+import { pushTransferError } from '../../layout/transferBars'
 import type { Device } from '../../services/devices'
 import { getDeviceShares } from '../../services/files'
 import type { FileClipboard } from '../../services/files.types'
 import { copyItem } from '../../services/transfers'
 import { useGroupDevices } from '../../services/useGroupDevices'
-import FilePane, { rootPlace, type Place } from './FilePane'
+import FilePane from './FilePane'
+import {
+  getPersistedFilesState,
+  setPersistedActivePane,
+  setPersistedOpenedQuery,
+  updatePaneState,
+  type PaneState,
+} from './filesState'
 import './FilesPage.css'
-
 
 // Dual-pane explorer across every device: browse or drag and drop between either side.
 export default function FilesPage() {
   const { result, error } = useGroupDevices()
+  const { search } = useLocation()
   const [params] = useSearchParams()
-  const [leftPlace, setLeftPlace] = useState<Place>(rootPlace)
-  const [rightPlace, setRightPlace] = useState<Place>(rootPlace)
-  const [activePane, setActivePane] = useState<'left' | 'right'>('left')
+  const initial = getPersistedFilesState()
+  const [leftState, setLeftState] = useState<PaneState>(initial.left)
+  const [rightState, setRightState] = useState<PaneState>(initial.right)
+  const [activePane, setActivePane] = useState<'left' | 'right'>(initial.activePane)
   const [clipboard, setClipboard] = useOutletContext<[FileClipboard | null, (next: FileClipboard | null) => void]>()
   const [dragPayload, setDragPayload] = useState<FileClipboard | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const openedRequest = useRef(false)
 
   const devices = result?.devices
   const destinationId = params.get('deviceId')
   const shareId = params.get('shareId')
   const destinationPath = params.get('path') ?? ''
 
-  // Resolve a "Go to Files" link into the left pane when opened from Transfers or Home.
+  const changePaneState = useCallback((paneId: 'left' | 'right', updater: (prev: PaneState) => PaneState) => {
+    updatePaneState(paneId, updater)
+    if (paneId === 'left') setLeftState(updater)
+    else setRightState(updater)
+  }, [])
+
+  const activatePane = useCallback((paneId: 'left' | 'right') => {
+    setPersistedActivePane(paneId)
+    setActivePane(paneId)
+  }, [])
+
+  // Resolve a "Go to Files" link into the left pane only once per unique query string.
   useEffect(() => {
-    if (!destinationId || !shareId || !devices || openedRequest.current) return
+    if (!destinationId || !shareId || !devices) return
+    if (getPersistedFilesState().openedQuery === search) return
+    setPersistedOpenedQuery(search)
+
     const match = devices.find((device) => device.id === destinationId)
     if (!match?.online) {
       setNotice('The destination is offline or no longer in this group.')
-      openedRequest.current = true
       return
     }
     const controller = new AbortController()
     getDeviceShares(destinationId, controller.signal)
       .then((shares) => {
-        if (controller.signal.aborted || openedRequest.current) return
-        openedRequest.current = true
+        if (controller.signal.aborted) return
         const share = shares.find((item) => item.id === shareId)
-        if (share) setLeftPlace({ deviceId: destinationId, share, path: destinationPath.split('/').filter(Boolean) })
-        else setNotice('The destination folder is no longer shared.')
+        if (share) {
+          changePaneState('left', (prev) => ({
+            ...prev,
+            place: { deviceId: destinationId, share, path: destinationPath.split('/').filter(Boolean) },
+            selected: [],
+          }))
+          activatePane('left')
+        } else {
+          setNotice('The destination folder is no longer shared.')
+        }
       })
       .catch((err) => {
-        if (controller.signal.aborted || openedRequest.current) return
-        openedRequest.current = true
+        if (controller.signal.aborted) return
         setNotice(err instanceof Error ? err.message : 'Could not open the destination.')
       })
     return () => controller.abort()
-  }, [destinationId, shareId, destinationPath, devices])
+  }, [destinationId, shareId, destinationPath, devices, search, changePaneState, activatePane])
 
   const enqueueCopy = useCallback(async (
     payload: FileClipboard,
@@ -60,12 +87,11 @@ export default function FilesPage() {
     targetShareId: string,
     targetPath: string[],
   ) => {
-    if (pending) return
-    setPending(true)
     setNotice(null)
-    try {
-      const destPath = targetPath.join('/')
-      for (const item of payload.items) {
+    const destPath = targetPath.join('/')
+    const route = `${payload.deviceName} → ${targetDevice.displayName}`
+    for (const item of payload.items) {
+      try {
         await copyItem({
           name: item.name,
           folder: item.kind === 'folder',
@@ -81,13 +107,11 @@ export default function FilesPage() {
             destinationPath: destPath,
           },
         })
+      } catch (err) {
+        pushTransferError(item.name, err instanceof Error ? err.message : 'Could not start the copy.', route)
       }
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Could not start the copy.')
-    } finally {
-      setPending(false)
     }
-  }, [pending])
+  }, [])
 
   if (!devices) return <AppNotice>{error}</AppNotice>
 
@@ -101,8 +125,8 @@ export default function FilesPage() {
           label="Left"
           active={activePane === 'left'}
           devices={devices}
-          place={leftPlace}
-          onPlaceChange={setLeftPlace}
+          paneState={leftState}
+          onPaneStateChange={(updater) => changePaneState('left', updater)}
           clipboard={clipboard}
           onCopy={setClipboard}
           dragPayload={dragPayload}
@@ -111,15 +135,15 @@ export default function FilesPage() {
           onNotice={setNotice}
           pending={pending}
           setPending={setPending}
-          onActivate={() => setActivePane('left')}
+          onActivate={() => activatePane('left')}
         />
         <FilePane
           paneId="right"
           label="Right"
           active={activePane === 'right'}
           devices={devices}
-          place={rightPlace}
-          onPlaceChange={setRightPlace}
+          paneState={rightState}
+          onPaneStateChange={(updater) => changePaneState('right', updater)}
           clipboard={clipboard}
           onCopy={setClipboard}
           dragPayload={dragPayload}
@@ -128,10 +152,9 @@ export default function FilesPage() {
           onNotice={setNotice}
           pending={pending}
           setPending={setPending}
-          onActivate={() => setActivePane('right')}
+          onActivate={() => activatePane('right')}
         />
       </div>
-
     </section>
   )
 }

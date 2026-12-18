@@ -42,9 +42,16 @@ export interface CopyRequest {
 let snapshot: TransferSnapshot | null = null
 let error: string | null = null
 let version = 0
-let interval: ReturnType<typeof setInterval> | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
 let reading = false
 const listeners = new Set<() => void>()
+
+function schedulePoll() {
+  clearTimeout(timer)
+  if (listeners.size === 0) return
+  const busy = snapshot?.jobs.some((job) => job.state === 'active' || job.state === 'queued')
+  timer = setTimeout(() => void refresh(), busy ? 400 : 1000)
+}
 
 function notify() {
   listeners.forEach((listener) => listener())
@@ -70,6 +77,7 @@ async function refresh() {
     }
   } finally {
     reading = false
+    schedulePoll()
   }
 }
 
@@ -77,11 +85,10 @@ export function subscribeTransfers(listener: () => void) {
   listeners.add(listener)
   if (listeners.size === 1) {
     void refresh()
-    interval = setInterval(() => void refresh(), 1000)
   }
   return () => {
     listeners.delete(listener)
-    if (listeners.size === 0) clearInterval(interval)
+    if (listeners.size === 0) clearTimeout(timer)
   }
 }
 
