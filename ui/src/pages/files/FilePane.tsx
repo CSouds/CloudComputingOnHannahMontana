@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowUp, ClipboardPaste, Copy, CornerLeftUp, FolderPlus, X } from 'lucide-react'
-import { useEffect, useState, useSyncExternalStore, type DragEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { ArrowLeft, ArrowUp, ClipboardPaste, Copy, CornerLeftUp, FolderPlus, Lock, X } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useClearOnOutsideClick } from '../../hooks/useClearOnOutsideClick'
 import { pushTransferError } from '../../layout/transferBars'
 import type { Device } from '../../services/devices'
 import { getDeviceShares, listSharedDirectory, type FileEntry, type Share } from '../../services/files'
@@ -44,7 +45,6 @@ function parentOf(place: Place): Place | null {
 interface FilePaneProps {
   paneId: 'left' | 'right'
   label: string
-  active: boolean
   devices: Device[]
   paneState: PaneState
   onPaneStateChange: (updater: (prev: PaneState) => PaneState) => void
@@ -56,13 +56,11 @@ interface FilePaneProps {
   onNotice: (message: string | null) => void
   pending: boolean
   setPending: (next: boolean) => void
-  onActivate: () => void
 }
 
 export default function FilePane({
   paneId,
   label,
-  active,
   devices,
   paneState,
   onPaneStateChange,
@@ -74,10 +72,11 @@ export default function FilePane({
   onNotice,
   pending,
   setPending,
-  onActivate,
 }: FilePaneProps) {
   const { place, backStack, selected } = paneState
   const [listing, setListing] = useState<Listing | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  useClearOnOutsideClick(listRef, '.files-row', selected.length > 0, () => setSelected([]))
   const [draftPath, setDraftPath] = useState<string | null>(null)
   const [folderName, setFolderName] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -149,7 +148,7 @@ export default function FilePane({
       name: device.displayName,
       kind: 'folder',
       sizeBytes: null,
-      typeLabel: device.online ? 'Device' : 'Device · Offline',
+      typeLabel: 'Device',
       offline: !device.online,
     }))
   } else if (!currentDevice) {
@@ -187,6 +186,7 @@ export default function FilePane({
   const selectedRows = rows.filter((row) => selected.includes(row.key))
   const canCopy = !atRoot && selectedRows.length > 0
   const writable = !!place.share?.writable && !!currentListing && !currentListing.error
+  const readOnly = !!place.share && !place.share.writable
   const canPaste = clipboard !== null && writable && online && clipboard.deviceId !== place.deviceId
   const pasteHint = !clipboard ? 'Copy items from the other pane first'
     : clipboard.deviceId === place.deviceId ? 'Open a writable shared folder on a different device to paste'
@@ -285,7 +285,6 @@ export default function FilePane({
   }
 
   function selectRow(row: Row, event: MouseEvent) {
-    onActivate()
     const toggle = event.metaKey || event.ctrlKey
     setSelected((current) => {
       if (!toggle) return [row.key]
@@ -402,7 +401,6 @@ export default function FilePane({
       event.preventDefault()
       return
     }
-    onActivate()
     const dragRows = selected.includes(row.key) ? selectedRows : [row]
     if (!selected.includes(row.key)) setSelected([row.key])
     const payload = buildPayload(dragRows)
@@ -479,18 +477,12 @@ export default function FilePane({
     await onEnqueueCopy(payload, currentDevice, place.share.id, place.path)
   }
 
-  const itemCount = rows.length
-  const footerText = atRoot
-    ? `${itemCount} ${itemCount === 1 ? 'device' : 'devices'}`
-    : `${itemCount} ${itemCount === 1 ? 'item' : 'items'} · ${currentDevice?.displayName ?? ''}`
   const paneDropReady = dropHover === 'pane' && canDropOnPane(dragPayload)
 
   return (
     <section
-      className={`files-pane${active ? ' files-pane--active' : ''}${paneDropReady ? ' files-pane--drop-valid' : ''}`}
+      className={`files-pane${paneDropReady ? ' files-pane--drop-valid' : ''}`}
       aria-label={`${label} files pane`}
-      onMouseDown={onActivate}
-      onFocus={onActivate}
       data-pane={paneId}
     >
       <div className="files-pathbar">
@@ -500,32 +492,52 @@ export default function FilePane({
         <button type="button" className="files-icon-button" onClick={goUp} disabled={!parent} aria-label="Up one folder" title="Up one folder">
           <ArrowUp size={18} aria-hidden="true" />
         </button>
-        <input
-          className="files-path"
-          aria-label={`${label} folder path`}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder="~/"
-          value={draftPath ?? formattedLocation()}
-          onFocus={(event) => {
-            setDraftPath(event.target.value)
-            event.target.select()
-          }}
-          onChange={(event) => setDraftPath(event.target.value)}
-          onBlur={() => setDraftPath(null)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && draftPath !== null) {
-              event.preventDefault()
-              const value = draftPath
-              setDraftPath(null)
-              event.currentTarget.blur()
-              void navigateTypedPath(value)
-            } else if (event.key === 'Escape') {
-              setDraftPath(null)
-              event.currentTarget.blur()
-            }
-          }}
-        />
+        {folderName !== null ? (
+          <form className="files-newfolder" onSubmit={(event) => void createFolder(event)}>
+            <input
+              autoFocus
+              required
+              aria-label="New folder name"
+              placeholder="New folder name"
+              value={folderName}
+              onChange={(event) => setFolderName(event.target.value)}
+              onKeyDown={(event) => event.key === 'Escape' && setFolderName(null)}
+            />
+            <button type="submit" className="files-paste" disabled={pending}>Create</button>
+            <button type="button" className="files-icon-button" onClick={() => setFolderName(null)} aria-label="Cancel" title="Cancel">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </form>
+        ) : (
+          <input
+            className="files-path"
+            aria-label={`${label} folder path`}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="~/"
+            value={draftPath ?? formattedLocation()}
+            onFocus={(event) => setDraftPath(event.target.value)}
+            onChange={(event) => setDraftPath(event.target.value)}
+            onBlur={() => setDraftPath(null)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && draftPath !== null) {
+                event.preventDefault()
+                const value = draftPath
+                setDraftPath(null)
+                event.currentTarget.blur()
+                void navigateTypedPath(value)
+              } else if (event.key === 'Escape') {
+                setDraftPath(null)
+                event.currentTarget.blur()
+              }
+            }}
+          />
+        )}
+        {readOnly && (
+          <span className="files-readonly" title="Turn off Read only in Devices on the device that shares this folder">
+            <Lock size={14} aria-hidden="true" /> Read only
+          </span>
+        )}
         <button
           type="button"
           className="files-icon-button"
@@ -542,6 +554,7 @@ export default function FilePane({
           onClick={copySelection}
           disabled={!canCopy}
           aria-label="Copy selected"
+          data-keep-selection
           title="Copy selected"
         >
           <Copy size={18} aria-hidden="true" />
@@ -558,39 +571,8 @@ export default function FilePane({
         </button>
       </div>
 
-      {/* Reserved fixed-height slot so opening New folder never teleports the file list down. */}
-      <div className="files-subbar">
-        {folderName !== null ? (
-          <form className="files-newfolder" onSubmit={(event) => void createFolder(event)}>
-            <label>
-              Folder name
-              <input
-                autoFocus
-                required
-                value={folderName}
-                onChange={(event) => setFolderName(event.target.value)}
-                onKeyDown={(event) => event.key === 'Escape' && setFolderName(null)}
-              />
-            </label>
-            <button type="submit" className="files-paste" disabled={pending}>Create</button>
-            <button type="button" className="files-icon-button" onClick={() => setFolderName(null)} aria-label="Cancel" title="Cancel">
-              <X size={16} aria-hidden="true" />
-            </button>
-          </form>
-        ) : (
-          <span className="files-subbar-hint">
-            {dragPayload && canDropOnPane(dragPayload)
-              ? 'Drop here to copy into this folder'
-              : writable
-                ? 'Writable folder · Drag items here or paste'
-                : atRoot
-                  ? 'Select a device to browse shared folders'
-                  : 'Drag items to a writable folder on another device'}
-          </span>
-        )}
-      </div>
-
       <div
+        ref={listRef}
         className="files-list"
         role="group"
         tabIndex={0}
@@ -663,10 +645,6 @@ export default function FilePane({
         </table>
         {message && <p className="files-message">{message}</p>}
       </div>
-
-      <footer className="files-pane-footer">
-        <span>{footerText}</span>
-      </footer>
     </section>
   )
 }

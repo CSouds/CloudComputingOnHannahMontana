@@ -15,7 +15,8 @@ export default function AppLayout() {
   const [noticeTarget, setNoticeTarget] = useState<HTMLDivElement | null>(null)
   const { pathname } = useLocation()
   const title = [...mainRoutes, settingsRoute].find((route) => route.path === pathname)?.title
-  const minWidth = pathname === '/files' ? 920 : MIN_CONTENT_WIDTH
+  // Files lays itself out responsively (stacked panes, fewer columns) instead of zooming out.
+  const minWidth = pathname === '/files' ? 0 : MIN_CONTENT_WIDTH
 
   // Measure only the available content width so scaling cannot feed back into its own measurement.
   const mainRef = useRef<HTMLElement>(null)
@@ -27,7 +28,7 @@ export default function AppLayout() {
     observer.observe(main)
     return () => observer.disconnect()
   }, [])
-  const scale = contentWidth === null ? 1 : Math.min(1, contentWidth / minWidth)
+  const scale = contentWidth === null || minWidth === 0 ? 1 : Math.min(1, contentWidth / minWidth)
 
   return (
     <div className="app">

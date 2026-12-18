@@ -10,7 +10,6 @@ import { useGroupDevices } from '../../services/useGroupDevices'
 import FilePane from './FilePane'
 import {
   getPersistedFilesState,
-  setPersistedActivePane,
   setPersistedOpenedQuery,
   updatePaneState,
   type PaneState,
@@ -25,7 +24,6 @@ export default function FilesPage() {
   const initial = getPersistedFilesState()
   const [leftState, setLeftState] = useState<PaneState>(initial.left)
   const [rightState, setRightState] = useState<PaneState>(initial.right)
-  const [activePane, setActivePane] = useState<'left' | 'right'>(initial.activePane)
   const [clipboard, setClipboard] = useOutletContext<[FileClipboard | null, (next: FileClipboard | null) => void]>()
   const [dragPayload, setDragPayload] = useState<FileClipboard | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -40,11 +38,6 @@ export default function FilesPage() {
     updatePaneState(paneId, updater)
     if (paneId === 'left') setLeftState(updater)
     else setRightState(updater)
-  }, [])
-
-  const activatePane = useCallback((paneId: 'left' | 'right') => {
-    setPersistedActivePane(paneId)
-    setActivePane(paneId)
   }, [])
 
   // Resolve a "Go to Files" link into the left pane only once per unique query string.
@@ -69,7 +62,6 @@ export default function FilesPage() {
             place: { deviceId: destinationId, share, path: destinationPath.split('/').filter(Boolean) },
             selected: [],
           }))
-          activatePane('left')
         } else {
           setNotice('The destination folder is no longer shared.')
         }
@@ -79,7 +71,7 @@ export default function FilesPage() {
         setNotice(err instanceof Error ? err.message : 'Could not open the destination.')
       })
     return () => controller.abort()
-  }, [destinationId, shareId, destinationPath, devices, search, changePaneState, activatePane])
+  }, [destinationId, shareId, destinationPath, devices, search, changePaneState])
 
   const enqueueCopy = useCallback(async (
     payload: FileClipboard,
@@ -123,7 +115,6 @@ export default function FilesPage() {
         <FilePane
           paneId="left"
           label="Left"
-          active={activePane === 'left'}
           devices={devices}
           paneState={leftState}
           onPaneStateChange={(updater) => changePaneState('left', updater)}
@@ -135,12 +126,10 @@ export default function FilesPage() {
           onNotice={setNotice}
           pending={pending}
           setPending={setPending}
-          onActivate={() => activatePane('left')}
         />
         <FilePane
           paneId="right"
           label="Right"
-          active={activePane === 'right'}
           devices={devices}
           paneState={rightState}
           onPaneStateChange={(updater) => changePaneState('right', updater)}
@@ -152,7 +141,6 @@ export default function FilesPage() {
           onNotice={setNotice}
           pending={pending}
           setPending={setPending}
-          onActivate={() => activatePane('right')}
         />
       </div>
     </section>

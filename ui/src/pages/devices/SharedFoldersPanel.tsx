@@ -1,6 +1,7 @@
 import AppNotice from '../../layout/AppNotice'
 import { ArrowLeft, ArrowUp, ChevronRight, CornerLeftUp, FolderClosed, X } from 'lucide-react'
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useClearOnOutsideClick } from '../../hooks/useClearOnOutsideClick'
 import type { Device } from '../../services/devices'
 import { getDeviceShares, getLocalShares, listLocalFolders, setSharedFolders, shareSelection, type FolderListing, type Share } from '../../services/files'
 import {
@@ -93,6 +94,8 @@ function FolderPicker({ device }: { device: Device }) {
   const [selected, setSelectedState] = useState<string[]>(initial.selected)
   const [anchor, setAnchorState] = useState<string | null>(initial.anchor)
   const [shares, setSharesState] = useState<Share[] | null>(initial.shares) // null until the current shares have loaded
+  const listRef = useRef<HTMLUListElement>(null)
+  useClearOnOutsideClick(listRef, '[role="option"]', selected.length > 0, () => setSelected([]))
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -330,7 +333,7 @@ function FolderPicker({ device }: { device: Device }) {
 
       {error && <AppNotice>{error}</AppNotice>}
 
-      <ul className="shares-list" role="listbox" aria-label="Folders" aria-multiselectable="true" tabIndex={0} onKeyDown={onListKeyDown}>
+      <ul ref={listRef} className="shares-list" role="listbox" aria-label="Folders" aria-multiselectable="true" tabIndex={0} onKeyDown={onListKeyDown}>
         {parentPath !== null && (
           <li className="shares-row shares-row--parent" onClick={goUp}>
             <CornerLeftUp size={22} strokeWidth={1.5} aria-hidden="true" />
@@ -371,7 +374,7 @@ function FolderPicker({ device }: { device: Device }) {
         {!current && !error && <li className="shares-empty devices-muted">Loading…</li>}
       </ul>
 
-      <footer className="shares-actions">
+      <footer className="shares-actions" data-keep-selection>
         <strong role="status">{selected.length > 0 ? count(selected.length) + ' selected' : status}</strong>
         <button type="button" className="devices-secondary" disabled={selected.length === 0} onClick={() => setSelected([])}>
           Unselect all

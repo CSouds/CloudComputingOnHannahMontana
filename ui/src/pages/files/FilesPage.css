@@ -1,4 +1,5 @@
 .files {
+  container: files / inline-size;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -10,37 +11,29 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: 40px;
   min-height: 0;
 }
 
 .files-pane {
+  container: files-pane / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 420px;
-  padding: 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-surface);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  border-radius: 8px;
 }
 
-.files-pane--active {
-  border-color: color-mix(in srgb, var(--accent-base) 55%, var(--app-border));
-}
-
+/* Only shown while dragging something that can be dropped here. */
 .files-pane--drop-valid {
-  border-color: var(--accent-bright);
-  box-shadow: inset 0 0 0 2px var(--accent-bright);
+  box-shadow: 0 0 0 2px var(--accent-bright);
 }
 
 .files-pathbar {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--app-border);
+  margin-bottom: 8px;
 }
 
 .files-icon-button {
@@ -87,24 +80,6 @@
   box-shadow: 0 0 0 1px var(--accent-bright);
 }
 
-/* Fixed-height subbar keeps the folder table locked in place when creating a folder. */
-.files-subbar {
-  display: flex;
-  align-items: center;
-  height: 44px;
-  min-height: 44px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--app-border);
-}
-
-.files-subbar-hint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--app-text-muted);
-  font-size: 0.8125rem;
-}
-
 .files-newfolder {
   display: flex;
   flex: 1;
@@ -113,26 +88,30 @@
   min-width: 0;
 }
 
-.files-newfolder label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
-
 .files-newfolder input {
   flex: 1;
   min-width: 0;
-  height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
+  height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent-bright);
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
+}
+
+.files-readonly {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--app-hover);
+  color: var(--app-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .files-paste {
@@ -249,10 +228,23 @@
   font-size: 0.9375rem;
 }
 
-.files-pane-footer {
-  padding-top: 8px;
-  border-top: 1px solid var(--app-border);
-  color: var(--app-text-muted);
-  font-size: 0.8125rem;
+/* Narrow window: stack the panes instead of squeezing them side by side. */
+@container files (max-width: 760px) {
+  .files-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(280px, 1fr);
+    gap: 28px;
+  }
+
+  .files-pane {
+    min-height: 280px;
+  }
 }
 
+/* Narrow pane: drop the Type column so names keep their room. */
+@container files-pane (max-width: 440px) {
+  .files-table th:nth-child(3),
+  .files-table td:nth-child(3) {
+    display: none;
+  }
+}
