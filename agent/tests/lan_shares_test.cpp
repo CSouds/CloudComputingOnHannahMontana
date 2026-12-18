@@ -149,10 +149,47 @@ void testQueueClear() {
         throw std::runtime_error("Queue state did not persist cleared jobs and nextId.");
 }
 
+void testIncomingHistory() {
+    TestDirectory state, shareDir;
+    lan::saveJson(state.path / "incoming.json", {
+        {"nextId", 4},
+        {"jobs", lan::Json::array({
+            {{"id", "in-1"}, {"direction", "incoming"}, {"name", "a.txt"}, {"state", "completed"}, {"received", 1}, {"total", 1}, {"completedAt", 1}},
+            {{"id", "in-2"}, {"direction", "incoming"}, {"name", "b.txt"}, {"state", "failed"}, {"received", 0}, {"total", 2}, {"error", "Offline"}},
+            {{"id", "in-3"}, {"direction", "incoming"}, {"name", "c.txt"}, {"state", "active"}, {"received", 1}, {"total", 3}},
+        })},
+    });
+    lan::Shares shares(shareDir.path);
+    lan::Receiver receiver(shares, state.path);
+
+    auto history = receiver.history();
+    if (history.size() != 3 || history[2].at("state") != "failed")
+        throw std::runtime_error("A receive interrupted by a restart must be reported as failed.");
+
+    if (receiver.command({{"action", "clear"}, {"id", "7"}}))
+        throw std::runtime_error("The receiver claimed an outgoing queue id.");
+    try {
+        receiver.command({{"action", "retry"}, {"id", "in-2"}});
+        throw std::runtime_error("Retried an incoming transfer from the destination.");
+    } catch (const lan::Failure& failure) {
+        if (failure.status != 409) throw;
+    }
+
+    if (!receiver.command({{"action", "clear"}, {"id", "in-1"}}) || receiver.history().size() != 2)
+        throw std::runtime_error("Could not clear one incoming record.");
+    if (receiver.command({{"action", "clear"}, {"scope", "unsuccessful"}}) || !receiver.history().empty())
+        throw std::runtime_error("Scope clear must clear incoming records and defer to the queue.");
+
+    const auto persisted = lan::loadJson(state.path / "incoming.json", {});
+    if (persisted.at("nextId") != 4 || !persisted.at("jobs").empty())
+        throw std::runtime_error("Incoming history did not persist.");
+}
+
 int main() {
     try {
         testFolders();
         testQueueClear();
+        testIncomingHistory();
         TestDirectory folder;
         write(folder.path / "notes.txt", "existing");
         const auto publish = [&](const std::string& data) {

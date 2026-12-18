@@ -10,6 +10,7 @@ export interface TransferBarItem {
   name: string
   folder?: boolean
   route?: string
+  direction?: 'incoming' | 'outgoing'
   state: 'queued' | 'active' | 'completed' | 'failed' | 'canceled'
   received: number
   total: number
@@ -125,6 +126,7 @@ function syncFromJobs() {
       name: job.savedAs ?? job.name,
       folder: job.folder,
       route,
+      direction: job.direction,
       state: job.state,
       received: job.received,
       total: job.total,

@@ -1,4 +1,5 @@
-import { X } from 'lucide-react'
+import { ArrowLeftRight, FolderOpen, X } from 'lucide-react'
+import { Link } from 'react-router'
 import { useState, useSyncExternalStore } from 'react'
 import AppNotice from '../../layout/AppNotice'
 import TransferBarCard from '../../layout/TransferBarCard'
@@ -16,8 +17,10 @@ export default function TransfersPage() {
   const [error, setError] = useState<string | null>(null)
   const [clearingAllUnsuccessful, setClearingAllUnsuccessful] = useState(false)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
-  const active = transfers?.jobs.find((job) => job.state === 'active')
+  // Outgoing and incoming copies can run at the same time, so show every active job.
+  const actives = transfers?.jobs.filter((job) => job.state === 'active') ?? []
   const waiting = transfers?.jobs.filter((job) => job.state === 'queued') ?? []
+  const sending = actives.some((job) => job.direction !== 'incoming')
   const unsuccessful = transfers?.jobs.filter((job) => job.state === 'failed' || job.state === 'canceled')
 
   async function run(command: () => Promise<unknown>) {
@@ -61,30 +64,46 @@ export default function TransfersPage() {
             type="button"
             disabled={!transfers?.paused && waiting.length <= 1}
             onClick={() => void run(() => pauseTransfers(!transfers?.paused))}
+            title={transfers?.paused
+              ? 'Start sending queued transfers again'
+              : 'Hold queued transfers. The transfer in progress still finishes.'}
           >
-            {transfers?.paused ? 'Resume' : 'Pause after current copy'}
+            {transfers?.paused ? 'Resume queue' : 'Pause queue'}
           </button>
         </div>
-        {!active && waiting.length === 0 ? (
-          <p className="lan-empty">No active or queued transfers.</p>
+        {transfers && actives.length === 0 && waiting.length === 0 ? (
+          <div className="transfers-idle">
+            <span className="transfers-idle-icon" aria-hidden="true">
+              <ArrowLeftRight size={20} strokeWidth={1.8} />
+            </span>
+            <div className="transfers-idle-text">
+              <strong>Nothing transferring</strong>
+              <span>Copies you send, and files other devices send here, show up live.</span>
+            </div>
+            <Link className="transfers-idle-action" to="/files">
+              <FolderOpen size={15} aria-hidden="true" /> Browse files
+            </Link>
+          </div>
         ) : (
           <div className="lan-bars">
-            {active && (
+            {actives.map((job) => (
               <TransferBarCard
+                key={job.id}
                 flat
                 bar={{
-                  name: active.name,
-                  folder: active.folder,
-                  route: `${active.source} → ${active.destination}`,
-                  state: active.state,
-                  received: active.received,
-                  total: active.total,
+                  name: job.name,
+                  folder: job.folder,
+                  route: `${job.source} → ${job.destination}`,
+                  direction: job.direction,
+                  state: job.state,
+                  received: job.received,
+                  total: job.total,
                 }}
-                onAction={() => void run(() => cancelCopy(active.id))}
-                actionLabel={`Cancel ${active.name}`}
-                actionTitle="Cancel copy"
+                onAction={() => void run(() => cancelCopy(job.id))}
+                actionLabel={`Cancel ${job.name}`}
+                actionTitle={job.direction === 'incoming' ? 'Stop receiving' : 'Cancel transfer'}
               />
-            )}
+            ))}
             {waiting.map((job, index) => (
               <TransferBarCard
                 key={job.id}
@@ -96,20 +115,21 @@ export default function TransfersPage() {
                   state: job.state,
                   received: job.received,
                   total: job.total,
-                  waitingLabel: active || index > 0 || transfers?.paused ? 'Queued' : 'Starting…',
+                  waitingLabel: sending || index > 0 || transfers?.paused ? 'Queued' : 'Starting…',
                 }}
                 extraAction={index > 0 && !transfers?.paused ? (
                   <button
                     type="button"
                     className="lan-inline-btn"
                     onClick={() => void run(() => copyNext(job.id))}
+                    title="Move to the front of the queue"
                   >
-                    Copy next
+                    Send next
                   </button>
                 ) : undefined}
                 onAction={() => void run(() => cancelCopy(job.id))}
                 actionLabel={`Cancel ${job.name}`}
-                actionTitle="Cancel"
+                actionTitle="Remove from queue"
               />
             ))}
           </div>
@@ -133,8 +153,10 @@ export default function TransfersPage() {
             {unsuccessful.map((job) => (
               <li key={job.id} className="lan-unsuccessful-row">
                 <strong className="lan-row-name" title={job.name}>{job.name}</strong>
-                <span className="lan-row-error" title={job.error ?? 'Canceled'}>{job.error ?? 'Canceled'}</span>
-                {job.state === 'failed' && (
+                <span className="lan-row-error" title={job.error ?? 'Canceled'}>
+                  {job.direction === 'incoming' ? `From ${job.source}: ` : ''}{job.error ?? 'Canceled'}
+                </span>
+                {job.state === 'failed' && job.direction !== 'incoming' && (
                   <button type="button" onClick={() => void run(() => retryTransfer(job.id))}>Retry</button>
                 )}
                 <button

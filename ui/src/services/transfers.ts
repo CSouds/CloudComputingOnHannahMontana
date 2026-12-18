@@ -10,6 +10,8 @@ export interface TransferJob {
   sourceLocation: ShareLocation
   destinationLocation?: ShareLocation
   state: 'queued' | 'active' | 'completed' | 'failed' | 'canceled'
+  // Incoming jobs are copies another device is pushing here; their ids start with "in-".
+  direction?: 'incoming' | 'outgoing'
   received: number
   total: number
   completedAt?: number
@@ -160,7 +162,7 @@ function file(job: TransferJob): TransferFile {
   return {
     id: job.id, name: job.savedAs ?? job.name, type: job.folder ? 'folder' : 'file', size: formatBytes(job.total),
     source: job.source, destination: job.destination, sourceLocation: job.sourceLocation,
-    destinationLocation: job.destinationLocation,
+    destinationLocation: job.destinationLocation, direction: job.direction,
   }
 }
 

@@ -10,6 +10,7 @@ export interface TransferFile {
   destination: string
   sourceLocation?: ShareLocation
   destinationLocation?: ShareLocation
+  direction?: 'incoming' | 'outgoing'
 }
 
 export interface CompletedTransfer extends TransferFile {

@@ -106,7 +106,7 @@ public:
           host(setting("FILETRANSFER_LAN_HOST", "")), peerPort(portSetting("FILETRANSFER_LAN_PORT", "9000")),
           localPort(portSetting("FILETRANSFER_LOCAL_PORT", "9001")),
           origin(setting("FILETRANSFER_UI_ORIGIN", "http://localhost:3000")),
-          directory(stateDirectory(agentDir)), shares(directory), receiver(shares),
+          directory(stateDirectory(agentDir)), shares(directory), receiver(shares, directory),
           queue(directory, [this](const std::string& url, const Json& body, const std::string& bearer) {
               return send(url, body, bearer);
           }) {
@@ -161,6 +161,20 @@ private:
         }
         if (data.is_discarded()) throw Failure(502, "The LAN service returned an invalid response.");
         return data;
+    }
+
+    // Outgoing queue jobs plus transfers other devices are pushing to this one.
+    Json withIncoming(Json view) {
+        for (auto& job : view.at("jobs")) job["direction"] = "outgoing";
+        for (auto& job : receiver.history()) view["jobs"].push_back(std::move(job));
+        return view;
+    }
+
+    // Older controllers send an empty body; anything unparsable just loses the display labels.
+    static Json copyDetails(const httplib::Request& request) {
+        if (request.body.empty()) return Json::object();
+        const auto data = Json::parse(request.body, nullptr, false);
+        return data.is_object() ? data : Json::object();
     }
 
     Json proxyFileOperation(const Json& input, const std::string& kind) {
@@ -253,12 +267,14 @@ private:
         route(local, "/local/mkdir", [this](const auto& req, auto& out) {
             reply(out, proxyFileOperation(parseBody(req), "mkdir"));
         });
-        route(local, "/local/queue", [this](const auto&, auto& out) { reply(out, queue.snapshot()); });
+        route(local, "/local/queue", [this](const auto&, auto& out) { reply(out, withIncoming(queue.snapshot())); });
         route(local, "/local/enqueue", [this](const auto& req, auto& out) {
-            reply(out, queue.enqueue(parseBody(req)));
+            reply(out, withIncoming(queue.enqueue(parseBody(req))));
         });
         route(local, "/local/command", [this](const auto& req, auto& out) {
-            reply(out, queue.command(parseBody(req)));
+            const auto body = parseBody(req);
+            // Incoming ids ("in-N") belong to the receiver; scope clears apply to both lists.
+            reply(out, withIncoming(receiver.command(body) ? queue.snapshot() : queue.command(body)));
         });
 
         route(peer, "/peer/browse", [this](const auto& req, auto& out) {
@@ -274,13 +290,13 @@ private:
         });
         route(peer, "/peer/copy", [this](const auto& req, auto& out) {
             const auto token = requestToken(req);
-            reply(out, receiver.start(token, verify(token, "copy", "destination")));
+            reply(out, receiver.start(token, verify(token, "copy", "destination"), copyDetails(req)));
         });
         route(peer, "/peer/copy-folder", [this](const auto& req, auto& out) {
             const auto token = requestToken(req);
             auto grant = verify(token, "copy", "destination");
             grant["folder"] = true;
-            reply(out, receiver.start(token, grant));
+            reply(out, receiver.start(token, grant, copyDetails(req)));
         });
         route(peer, "/peer/folder", [this](const auto& req, auto& out) {
             const auto grant = verify(requestToken(req), "copy", "source");
