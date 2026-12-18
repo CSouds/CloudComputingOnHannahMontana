@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, X } from 'lucide-react'
+import { AlertCircle, ArrowDownLeft, CheckCircle2, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatBytes } from '../services/lan'
 import getTransferIcon from '../pages/transfers/getTransferIcon'
@@ -7,6 +7,7 @@ export interface TransferBarData {
   name: string
   folder?: boolean
   route?: string
+  direction?: 'incoming' | 'outgoing'
   state: 'queued' | 'active' | 'completed' | 'failed' | 'canceled'
   received: number
   total: number
@@ -49,8 +50,7 @@ export default function TransferBarCard({
         <Icon className="transfer-bar-icon" size={20} strokeWidth={1.6} aria-hidden="true" />
         <div className="transfer-bar-info">
           <div className="transfer-bar-top">
-            <strong className="transfer-bar-name">{bar.name}</strong>
-            {bar.route && <span className="transfer-bar-route">{bar.route}</span>}
+            <strong className="transfer-bar-name" title={bar.name}>{bar.name}</strong>
             <span className="transfer-bar-metric">
               {isError ? (
                 <AlertCircle size={15} className="transfer-bar-error-icon" aria-hidden="true" />
@@ -70,6 +70,17 @@ export default function TransferBarCard({
               )}
             </span>
           </div>
+
+          {(bar.route || bar.direction === 'incoming') && (
+            <div className="transfer-bar-meta">
+              {bar.direction === 'incoming' && (
+                <span className="transfer-bar-incoming">
+                  <ArrowDownLeft size={12} strokeWidth={2.2} aria-hidden="true" /> Incoming
+                </span>
+              )}
+              {bar.route && <span className="transfer-bar-route">{bar.route}</span>}
+            </div>
+          )}
 
           {isError ? (
             <p className="transfer-bar-error">{bar.error}</p>

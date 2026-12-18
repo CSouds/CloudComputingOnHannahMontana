@@ -15,7 +15,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: min(760px, 100%);
+  width: min(1040px, 100%);
   pointer-events: none;
 }
 
@@ -43,7 +43,7 @@
 .transfer-dock {
   display: flex;
   flex-direction: column;
-  width: min(760px, 100%);
+  width: min(1040px, 100%);
   pointer-events: none;
 }
 
@@ -133,31 +133,58 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
+/* Name gets the full row (metric pinned right) and wraps instead of being ellipsized. */
 .transfer-bar-top {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
   min-width: 0;
   font-size: 0.875rem;
 }
 
 .transfer-bar-name {
+  display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+}
+
+.transfer-bar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
 }
 
 .transfer-bar-route {
-  overflow: hidden;
+  min-width: 0;
   color: var(--app-text-muted);
   font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
+
+.transfer-bar-incoming {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-base) 16%, transparent);
+  color: var(--accent-bright);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 
 .transfer-bar-metric {
   display: inline-flex;
@@ -165,6 +192,7 @@
   gap: 5px;
   flex: none;
   margin-left: auto;
+  line-height: 1.35;
   color: var(--app-text-muted);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
@@ -189,6 +217,7 @@
 .transfer-bar-track {
   position: relative;
   height: 6px;
+  margin-top: 2px;
   overflow: hidden;
   border-radius: 999px;
   background: color-mix(in srgb, var(--app-border) 65%, transparent);

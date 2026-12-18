@@ -223,15 +223,6 @@
   margin-bottom: 14px;
 }
 
-.shares-current h3 {
-  margin: 0 0 6px;
-  color: var(--app-text-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .shares-current ul {
   height: 138px;
   scrollbar-gutter: stable;

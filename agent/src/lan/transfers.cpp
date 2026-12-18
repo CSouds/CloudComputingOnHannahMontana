@@ -16,14 +16,111 @@ bool finished(const Json& job) {
     return job.at("state") != "queued" && job.at("state") != "active";
 }
 
+long long nowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// Controller-supplied labels are display-only; keep them short strings.
+std::string label(const Json& details, const char* key, const std::string& fallback) {
+    const auto found = details.find(key);
+    if (found == details.end() || !found->is_string() || found->get_ref<const std::string&>().empty()) return fallback;
+    return found->get<std::string>().substr(0, 256);
+}
+
+bool inScope(const Json& job, const std::string& scope) {
+    const auto& jobState = job.at("state");
+    if (scope == "completed") return jobState == "completed";
+    if (scope == "unsuccessful") return jobState == "failed" || jobState == "canceled";
+    return finished(job);
+}
+
+constexpr std::size_t maxIncomingRecords = 200;
+
 } // namespace
+
+Receiver::Receiver(Shares& shares, const std::filesystem::path& stateDir)
+    : shares(shares), path(stateDir / "incoming.json"),
+      state(loadJson(path, {{"nextId", 1}, {"jobs", Json::array()}})) {
+    for (auto& job : state.at("jobs")) {
+        if (job.at("state") != "active") continue;
+        job["state"] = "failed";
+        job["error"] = "This device restarted while receiving. Check the destination folder.";
+    }
+    save();
+}
+
+void Receiver::save() {
+    saveJson(path, state);
+}
+
+Json* Receiver::findRecord(const std::string& id) {
+    for (auto& job : state.at("jobs")) {
+        if (job.at("id") == id) return &job;
+    }
+    return nullptr;
+}
+
+void Receiver::record(const std::string& id, const Json& result, long long received, long long total) {
+    std::lock_guard lock(mutex);
+    auto* job = findRecord(id);
+    if (!job) return;  // Cleared while running.
+    job->update(result);
+    (*job)["received"] = received;
+    if (total > 0) (*job)["total"] = total;
+    if (result.at("state") == "completed") (*job)["completedAt"] = nowMs();
+    save();
+}
+
+Json Receiver::history() {
+    std::lock_guard lock(mutex);
+    auto jobs = state.at("jobs");
+    if (active) {
+        for (auto& job : jobs) {
+            if (job.at("id") != active->id || job.at("state") != "active") continue;
+            job["received"] = active->received.load();
+            if (active->total > 0) job["total"] = active->total.load();
+        }
+    }
+    return jobs;
+}
+
+bool Receiver::command(const Json& request) {
+    const auto action = request.at("action").get<std::string>();
+    std::lock_guard lock(mutex);
+    auto& jobs = state.at("jobs").get_ref<Json::array_t&>();
+    if (!request.contains("id")) {
+        if (action != "clear") return false;
+        const auto scope = request.value("scope", std::string("all"));
+        jobs.erase(std::remove_if(jobs.begin(), jobs.end(), [&](const Json& job) {
+            return inScope(job, scope);
+        }), jobs.end());
+        save();
+        return false;  // The controller queue clears the same scope.
+    }
+    const auto id = request.at("id").get<std::string>();
+    if (id.rfind("in-", 0) != 0) return false;
+    auto* job = findRecord(id);
+    if (!job) throw Failure(404, "Transfer not found.");
+    if (action == "cancel" && job->at("state") == "active" && active && active->id == id) {
+        active->cancel = true;
+    } else if (action == "clear" && finished(*job)) {
+        jobs.erase(jobs.begin() + (job - jobs.data()));
+        save();
+    } else if (action == "retry") {
+        throw Failure(409, "Retry this transfer from the sending device.");
+    } else {
+        throw Failure(409, "That action is unavailable for this transfer.");
+    }
+    return true;
+}
 
 Receiver::~Receiver() {
     if (active) active->cancel = true;
     if (worker.joinable()) worker.join();
 }
 
-Json Receiver::start(const std::string& token, const Json& grant) {
+Json Receiver::start(const std::string& token, const Json& grant, const Json& details) {
     std::lock_guard lock(mutex);
     if (jobs.count(token)) return {{"accepted", true}};
     if (active) {
@@ -31,7 +128,36 @@ Json Receiver::start(const std::string& token, const Json& grant) {
         if (active->result.at("state") == "active") throw Failure(409, "The destination is receiving another file.");
     }
     if (worker.joinable()) worker.join();
+    // Build the record before touching `active` so a malformed grant cannot wedge the receiver.
+    const auto& operation = grant.at("operation");
+    const bool folder = grant.value("folder", false);
+    const auto sourcePath = operation.at("sourcePath").get<std::string>();
+    const auto id = "in-" + std::to_string(state.at("nextId").get<long long>());
+    const auto total = details.contains("total") && details.at("total").is_number_unsigned()
+        ? details.at("total").get<long long>() : 0LL;
+    Json entry = {
+        {"id", id}, {"direction", "incoming"},
+        {"name", label(details, "name", sourcePath == "." ? "Shared folder" : filename(sourcePath))},
+        {"folder", folder},
+        {"source", label(details, "source", "Another device")},
+        {"destination", label(details, "destination", "This device")},
+        {"sourceLocation", {{"device", operation.at("source")}, {"share", operation.at("sourceShare")},
+            {"path", sourcePath}}},
+        {"destinationLocation", {{"device", operation.at("destination")},
+            {"share", operation.at("destinationShare")}, {"path", operation.at("destinationPath")}}},
+        {"state", "active"}, {"received", 0}, {"total", total}, {"startedAt", nowMs()},
+    };
+    state["nextId"] = state.at("nextId").get<long long>() + 1;
+    state["jobs"].push_back(std::move(entry));
     active = std::make_shared<Job>();
+    active->id = id;
+    auto& records = state["jobs"].get_ref<Json::array_t&>();
+    while (records.size() > maxIncomingRecords) {
+        const auto oldest = std::find_if(records.begin(), records.end(), [](const Json& job) { return finished(job); });
+        if (oldest == records.end()) break;
+        records.erase(oldest);
+    }
+    save();
     jobs.emplace(token, active);
     order.push_back(token);
     if (order.size() > 128) {
@@ -104,6 +230,12 @@ void Receiver::receive(const std::shared_ptr<Job>& job, const std::string& token
         job->result = job->cancel ? Json{{"state", "canceled"}}
             : Json{{"state", "failed"}, {"error", error.what()}};
     }
+    Json result;
+    {
+        std::lock_guard lock(job->mutex);
+        result = job->result;
+    }
+    record(job->id, result, job->received.load(), job->total.load());
 }
 
 Queue::Queue(const std::filesystem::path& stateDir, Request send)
@@ -276,13 +408,16 @@ void Queue::transfer(const Json& job) {
         const auto endpoint = grant.at("destinationUrl").get<std::string>() + "/peer/";
         const auto token = grant.at("token").get<std::string>();
         const auto copyUrl = endpoint + (job.value("folder", false) ? "copy-folder" : "copy");
+        // Lets the destination show "incoming from <source>" in its own transfers view.
+        const Json details = {{"name", job.at("name")}, {"source", job.at("source")},
+            {"destination", job.at("destination")}, {"total", job.at("total")}};
         try {
-            request(copyUrl, Json::object(), token);
+            request(copyUrl, details, token);
         } catch (const Failure&) {
             throw;
         } catch (const std::exception&) {
             // A lost response can be retried with the same grant without creating a second copy.
-            request(copyUrl, Json::object(), token);
+            request(copyUrl, details, token);
         }
 
         int missed = 0;
