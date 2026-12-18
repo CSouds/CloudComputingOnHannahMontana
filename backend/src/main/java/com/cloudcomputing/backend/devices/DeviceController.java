@@ -31,6 +31,14 @@ public class DeviceController {
         return devices.registerDevice(request);
     }
 
+    // Issue an invitation token for the caller's group so the UI can register another device.
+    @PostMapping("/invitations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public InvitationResponse createInvitation(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return devices.createInvitation(authorization);
+    }
+
     // List the caller's group; a missing header reaches the service so it returns 401, not 400.
     @GetMapping
     public GroupDevicesResponse listGroupDevices(
