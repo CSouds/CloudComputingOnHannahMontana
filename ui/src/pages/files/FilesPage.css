@@ -2,26 +2,52 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
-.files-error {
-  color: #ff6b6b;
+.files-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+}
+
+.files-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 420px;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.files-pane--active {
+  border-color: color-mix(in srgb, var(--accent-base) 55%, var(--app-border));
+}
+
+.files-pane--drop-valid {
+  border-color: var(--accent-bright);
+  box-shadow: inset 0 0 0 2px var(--accent-bright);
 }
 
 .files-pathbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-bottom: 14px;
+  gap: 6px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--app-border);
 }
 
 .files-icon-button {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 1px solid var(--app-border);
   border-radius: 8px;
@@ -36,91 +62,72 @@
 }
 
 .files-icon-button:disabled,
-.files-copy:disabled,
 .files-paste:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.files-breadcrumb {
-  display: flex;
+.files-path {
   flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-  padding-left: 14px;
-  border-left: 1px solid var(--app-border);
   min-width: 0;
-}
-
-.files-breadcrumb button {
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--app-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.files-breadcrumb button:hover:not(:disabled) {
-  background: var(--app-hover);
-}
-
-.files-breadcrumb button:disabled {
-  cursor: default;
-}
-
-.files-copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  height: 34px;
+  padding: 6px 10px;
   border: 1px solid var(--app-border);
   border-radius: 8px;
   background: transparent;
-  color: var(--app-text);
+  color: inherit;
   font: inherit;
-  cursor: pointer;
-  flex: none;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
 }
 
-.files-copy:hover:not(:disabled) {
-  background: var(--app-hover);
+.files-path:focus {
+  outline: none;
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 1px var(--accent-bright);
 }
 
-.files-clipboard {
+/* Fixed-height subbar keeps the folder table locked in place when creating a folder. */
+.files-subbar {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-surface);
+  height: 44px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.files-subbar-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
 }
 
 .files-newfolder {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-surface);
+  gap: 8px;
+  min-width: 0;
 }
 
 .files-newfolder label {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 12px;
-  font-size: 0.875rem;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .files-newfolder input {
   flex: 1;
-  padding: 6px 10px;
+  min-width: 0;
+  height: 32px;
+  padding: 4px 8px;
   border: 1px solid var(--app-border);
   border-radius: 6px;
   background: transparent;
@@ -128,68 +135,55 @@
   font: inherit;
 }
 
-.files-clipboard-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.files-clipboard-text span {
-  color: var(--app-text-muted);
-  font-size: 0.875rem;
-}
-
 .files-paste {
-  padding: 8px 18px;
+  height: 32px;
+  padding: 0 14px;
   border: 0;
   border-radius: 8px;
   background: var(--accent-base);
   color: var(--accent-contrast);
   font: inherit;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
+  flex: none;
 }
 
-.files-notice {
-  min-height: 1.4em;
-  margin: 0;
-  color: var(--app-text-muted);
-}
-
-.files-notice a,
 .files-message a {
   color: var(--accent-bright);
 }
 
 .files-list {
   flex: 1;
-  min-height: 420px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   border-radius: 6px;
 }
 
 .files-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
 .files-table th {
-  padding: 8px 10px;
+  padding: 8px 8px;
   border-bottom: 1px solid var(--app-border);
   color: var(--app-text);
+  font-size: 0.875rem;
   font-weight: 600;
   text-align: left;
 }
 
 .files-table th:nth-child(2),
 .files-table td:nth-child(2) {
-  width: 22%;
+  width: 78px;
 }
 
 .files-table th:nth-child(3),
 .files-table td:nth-child(3) {
-  width: 26%;
+  width: 120px;
 }
 
 .files-row {
@@ -198,8 +192,9 @@
 }
 
 .files-row td {
-  padding: 12px 10px;
+  padding: 10px 8px;
   border-bottom: 1px solid var(--app-border);
+  font-size: 0.9375rem;
 }
 
 .files-row:hover {
@@ -211,6 +206,12 @@
   background: var(--accent-soft);
 }
 
+.files-row--drop-valid,
+.files-row--drop-valid:hover {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent-bright);
+}
+
 .files-row--offline {
   opacity: 0.55;
 }
@@ -220,18 +221,39 @@
 }
 
 .files-name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.files-name svg {
+  flex: none;
+}
+
+.files-name-text,
+.files-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .files-muted {
   color: var(--app-text-muted);
+  white-space: nowrap;
 }
 
 .files-message {
-  margin: 28px 10px;
+  margin: 24px 8px;
   color: var(--app-text-muted);
+  font-size: 0.9375rem;
+}
+
+.files-pane-footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
 }
 
 .files-footer {
@@ -240,7 +262,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--app-border);
   color: var(--app-text-muted);
   font-size: 0.875rem;

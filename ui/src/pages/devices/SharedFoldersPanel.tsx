@@ -49,20 +49,24 @@ function RemoteShares({ device }: { device: Device }) {
   return (
     <>
       <p className="shares-hint">Shared folders on other devices are managed from that device.</p>
-      {!device.online && <p className="devices-muted">{device.displayName} is offline, so its shared folders can't be listed.</p>}
       {error && <AppNotice>{error}</AppNotice>}
-      {folders && folders.length === 0 && <p className="devices-muted">Nothing is shared from {device.displayName} yet.</p>}
-      {folders && folders.length > 0 && (
-        <ul className="shares-list" aria-label="Shared folders">
-          {folders.map((share) => (
+      <ul className="shares-list" aria-label="Shared folders">
+        {!device.online ? (
+          <li className="shares-empty devices-muted">{device.displayName} is offline, so its shared folders can't be listed.</li>
+        ) : !folders ? (
+          <li className="shares-empty devices-muted">Loading…</li>
+        ) : folders.length === 0 ? (
+          <li className="shares-empty devices-muted">Nothing is shared from {device.displayName} yet.</li>
+        ) : (
+          folders.map((share) => (
             <li key={share.id} className="shares-row shares-row--readonly">
               <FolderClosed size={22} strokeWidth={1.5} aria-hidden="true" />
-              {share.name}
+              <span className="shares-row-name">{share.name}</span>
               <span className="devices-muted">{share.writable ? 'Others can paste' : 'Read only'}</span>
             </li>
-          ))}
-        </ul>
-      )}
+          ))
+        )}
+      </ul>
     </>
   )
 }
@@ -231,28 +235,29 @@ function FolderPicker({ device }: { device: Device }) {
 
   return (
     <>
-      {sharedList.length > 0 && (
-        <div className="shares-current">
-          <h3>Shared from this device</h3>
-          <ul aria-label="Shared folders">
-            {sharedList.map((share) => (
-              <li key={share.id} className="shares-current-row">
-                <FolderClosed size={20} strokeWidth={1.5} aria-hidden="true" />
-                <button type="button" className="shares-current-name" onClick={() => reveal(share.directory)} title={'Show ' + share.directory}>
-                  <span>{share.name}</span>
-                  <span className="devices-muted">{display(share.directory)}</span>
-                </button>
-                <ReadOnlySwitch name={share.name} readOnly={!share.writable} disabled={busy}
-                  onChange={(readOnly) => setReadOnly(share.directory, readOnly)} />
-                <button type="button" className="devices-icon-button" disabled={busy} onClick={() => stopSharing([share.directory])}
-                  aria-label={'Stop sharing ' + share.name} title="Stop sharing">
-                  <X size={18} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Keep the shared-folders panel at a fixed height so adding or removing shares never shifts the picker below. */}
+      <div className="shares-current">
+        <h3>Shared from this device</h3>
+        <ul aria-label="Shared folders">
+          {sharedList.length === 0 ? (
+            <li className="shares-empty devices-muted">No folders shared from this device yet.</li>
+          ) : sharedList.map((share) => (
+            <li key={share.id} className="shares-current-row">
+              <FolderClosed size={20} strokeWidth={1.5} aria-hidden="true" />
+              <button type="button" className="shares-current-name" onClick={() => reveal(share.directory)} title={'Show ' + share.directory}>
+                <span>{share.name}</span>
+                <span className="devices-muted">{display(share.directory)}</span>
+              </button>
+              <ReadOnlySwitch name={share.name} readOnly={!share.writable} disabled={busy}
+                onChange={(readOnly) => setReadOnly(share.directory, readOnly)} />
+              <button type="button" className="devices-icon-button" disabled={busy} onClick={() => stopSharing([share.directory])}
+                aria-label={'Stop sharing ' + share.name} title="Stop sharing">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div className="shares-pathbar">
         <button type="button" className="devices-icon-button" onClick={goBack} disabled={backStack.length === 0} aria-label="Back" title="Back">
@@ -343,11 +348,9 @@ function FolderPicker({ device }: { device: Device }) {
         <button type="button" className="devices-secondary" disabled={selected.length === 0} onClick={() => setSelected([])}>
           Unselect all
         </button>
-        {toStop.length > 0 && (
-          <button type="button" className="devices-secondary" disabled={busy} onClick={() => stopSharing(toStop)}>
-            Stop sharing
-          </button>
-        )}
+        <button type="button" className="devices-secondary" disabled={toStop.length === 0 || busy} onClick={() => stopSharing(toStop)}>
+          Stop sharing
+        </button>
         <button type="button" className="devices-primary" onClick={shareSelected} disabled={toShare.length === 0 || busy || !shares}>
           {busy ? 'Saving…' : 'Share folders'}
         </button>

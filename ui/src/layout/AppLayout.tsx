@@ -14,6 +14,7 @@ export default function AppLayout() {
   const [noticeTarget, setNoticeTarget] = useState<HTMLDivElement | null>(null)
   const { pathname } = useLocation()
   const title = [...mainRoutes, settingsRoute].find((route) => route.path === pathname)?.title
+  const minWidth = pathname === '/files' ? 920 : MIN_CONTENT_WIDTH
 
   // Measure only the available content width so scaling cannot feed back into its own measurement.
   const mainRef = useRef<HTMLElement>(null)
@@ -25,7 +26,7 @@ export default function AppLayout() {
     observer.observe(main)
     return () => observer.disconnect()
   }, [])
-  const scale = contentWidth === null ? 1 : Math.min(1, contentWidth / MIN_CONTENT_WIDTH)
+  const scale = contentWidth === null ? 1 : Math.min(1, contentWidth / minWidth)
 
   return (
     <div className="app">
@@ -64,7 +65,7 @@ export default function AppLayout() {
         {/* CSS zoom keeps scaled content in normal flow so vertical scrolling matches its visible height. */}
         <div className="main-content" style={{
           zoom: scale,
-          width: contentWidth === null ? undefined : Math.max(MIN_CONTENT_WIDTH, contentWidth),
+          width: contentWidth === null ? undefined : Math.max(minWidth, contentWidth),
         }}>
           <NoticeTarget.Provider value={noticeTarget}>
             <Outlet context={clipboard} />

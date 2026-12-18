@@ -223,7 +223,8 @@
 }
 
 .shares-current ul {
-  max-height: 168px;
+  height: 138px;
+  scrollbar-gutter: stable;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -445,10 +446,12 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
+  min-height: 54px;
   padding-top: 14px;
 }
 
 .shares-actions strong {
+  min-height: 1.4em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

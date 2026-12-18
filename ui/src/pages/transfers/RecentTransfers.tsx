@@ -12,17 +12,16 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
   const error = useSyncExternalStore(subscribeTransfers, getTransferError)
   const items = snapshot ? completedTransfers(snapshot) : null
 
-  if (!items?.length && (error || snapshot?.jobs.length || snapshot?.paused)) {
-    return preview && error ? <AppNotice>{error}</AppNotice> : null
-  }
-
   const visibleItems = preview ? items?.slice(0, 3) : items
 
   return (
     <section className={`recent-transfers${preview ? '' : ' recent-transfers--history'}`} aria-label="Recent transfers">
+      {preview && error && <AppNotice>{error}</AppNotice>}
       {items?.length === 0 ? (
         <p className="recent-transfers-empty">
-          No transfers yet. <Link to="/files">Go to Files</Link> to start a transfer.
+          {snapshot?.jobs.length || snapshot?.paused
+            ? <>No completed transfers yet. <Link to="/transfers">View active transfers</Link>.</>
+            : <>No transfers yet. <Link to="/files">Go to Files</Link> to start a transfer.</>}
         </p>
       ) : (
         <>
@@ -34,7 +33,6 @@ export default function RecentTransfers({ preview = true }: { preview?: boolean 
               </Link>
             )}
           </div>
-          {preview && error && <AppNotice>{error}</AppNotice>}
           {!items && !error && <p className="recent-transfers-empty" role="status">Loading recent transfers…</p>}
           {visibleItems && (
             <ul className="recent-transfers-list">
