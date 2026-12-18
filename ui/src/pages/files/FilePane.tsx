@@ -1,5 +1,7 @@
 import { ArrowLeft, ArrowUp, ClipboardPaste, Copy, CornerLeftUp, FolderPlus, X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore, type DragEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { pushTransferError } from '../../layout/transferBars'
 import type { Device } from '../../services/devices'
 import { getDeviceShares, listSharedDirectory, type FileEntry, type Share } from '../../services/files'
 import type { FileClipboard } from '../../services/files.types'
@@ -7,12 +9,9 @@ import { localAgent } from '../../services/lan'
 import { getTransfers, subscribeTransfers } from '../../services/transfers'
 import getTransferIcon from '../transfers/getTransferIcon'
 import { extensionOf, fileTypeLabel, formatBytes } from './fileInfo'
+import { rootPlace, type PaneState, type Place } from './filesState'
 
-export interface Place {
-  deviceId: string | null
-  share: Share | null
-  path: string[]
-}
+export type { Place } from './filesState'
 
 interface Row {
   key: string
@@ -31,8 +30,7 @@ interface Listing {
   error?: string
 }
 
-export const rootPlace: Place = { deviceId: null, share: null, path: [] }
-export const deviceRoot = (deviceId: string): Place => ({ deviceId, share: null, path: [] })
+const deviceRoot = (deviceId: string): Place => ({ deviceId, share: null, path: [] })
 const placeKey = (place: Place) => `${place.deviceId ?? ''}|${place.share?.id ?? ''}|${place.path.join('/')}`
 const DRAG_MIME = 'application/x-cross-device-files'
 
@@ -48,8 +46,8 @@ interface FilePaneProps {
   label: string
   active: boolean
   devices: Device[]
-  place: Place
-  onPlaceChange: (next: Place) => void
+  paneState: PaneState
+  onPaneStateChange: (updater: (prev: PaneState) => PaneState) => void
   clipboard: FileClipboard | null
   onCopy: (next: FileClipboard) => void
   dragPayload: FileClipboard | null
@@ -66,8 +64,8 @@ export default function FilePane({
   label,
   active,
   devices,
-  place,
-  onPlaceChange,
+  paneState,
+  onPaneStateChange,
   clipboard,
   onCopy,
   dragPayload,
@@ -78,9 +76,8 @@ export default function FilePane({
   setPending,
   onActivate,
 }: FilePaneProps) {
-  const [backStack, setBackStack] = useState<Place[]>([])
+  const { place, backStack, selected } = paneState
   const [listing, setListing] = useState<Listing | null>(null)
-  const [selected, setSelected] = useState<string[]>([])
   const [draftPath, setDraftPath] = useState<string | null>(null)
   const [folderName, setFolderName] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -128,17 +125,17 @@ export default function FilePane({
       if (controller.signal.aborted) return
       const updated = shares.find((item) => item.id === share.id)
       if (!updated) {
-        onPlaceChange(deviceRoot(deviceId))
+        onPaneStateChange((prev) => ({ ...prev, place: deviceRoot(deviceId), selected: [] }))
         onNotice('This folder is no longer shared.')
       } else if (updated.writable !== share.writable) {
-        onPlaceChange({ ...place, share: updated })
+        onPaneStateChange((prev) => ({ ...prev, place: { ...prev.place, share: updated } }))
         if (!updated.writable) setFolderName(null)
       }
     }).catch(() => {
       // Transient refresh failure leaves the existing listing in place.
     })
     return () => controller.abort()
-  }, [devices, online, place, onPlaceChange, onNotice])
+  }, [devices, online, place, onPaneStateChange, onNotice])
 
   const atRoot = place.deviceId === null
   const parent = parentOf(place)
@@ -158,7 +155,7 @@ export default function FilePane({
   } else if (!currentDevice) {
     message = 'This device is no longer in the group.'
   } else if (!currentDevice.online) {
-    message = `${currentDevice.displayName} is offline`
+    message = `${currentDevice.displayName} is offline, so its files can't be browsed.`
   } else if (!currentListing) {
     message = 'Loading…'
   } else if (currentListing.error) {
@@ -182,8 +179,8 @@ export default function FilePane({
       }))
     if (rows.length === 0) {
       message = !place.share
-        ? 'Nothing shared'
-        : 'Empty folder'
+        ? <>Nothing is shared from this device yet. Choose folders in <Link to="/devices">Devices</Link>.</>
+        : 'This folder is empty.'
     }
   }
 
@@ -203,20 +200,34 @@ export default function FilePane({
     return `~/${parts.join('/')}/`
   }
 
+  function setSelected(updater: string[] | ((prev: string[]) => string[])) {
+    onPaneStateChange((prev) => ({
+      ...prev,
+      selected: typeof updater === 'function' ? updater(prev.selected) : updater,
+    }))
+  }
+
   function navigate(next: Place) {
-    setBackStack((stack) => [...stack, place])
-    onPlaceChange(next)
-    setSelected([])
+    onPaneStateChange((prev) => ({
+      place: next,
+      backStack: [...prev.backStack, prev.place],
+      selected: [],
+    }))
     setFolderName(null)
     onNotice(null)
   }
 
   function goBack() {
-    const previous = backStack[backStack.length - 1]
-    if (!previous) return
-    setBackStack(backStack.slice(0, -1))
-    onPlaceChange(previous)
-    setSelected([])
+    if (backStack.length === 0) return
+    onPaneStateChange((prev) => {
+      const previous = prev.backStack[prev.backStack.length - 1]
+      if (!previous) return prev
+      return {
+        place: previous,
+        backStack: prev.backStack.slice(0, -1),
+        selected: [],
+      }
+    })
     setFolderName(null)
     onNotice(null)
   }
@@ -253,7 +264,7 @@ export default function FilePane({
       return
     }
     if (!targetDevice.online) {
-      onNotice(`${targetDevice.displayName} is offline`)
+      onNotice(`${targetDevice.displayName} is offline, so its files can't be browsed.`)
       return
     }
     try {
@@ -308,7 +319,7 @@ export default function FilePane({
   }
 
   async function pasteSelection() {
-    if (pending || !clipboard || !currentDevice || !place.share || !canPaste) return
+    if (!clipboard || !currentDevice || !place.share || !canPaste) return
     await onEnqueueCopy(clipboard, currentDevice, place.share.id, place.path)
   }
 
@@ -378,6 +389,14 @@ export default function FilePane({
     }
   }
 
+  function reportDropError(payload: FileClipboard, messageText: string) {
+    const labelName = payload.items.length === 1
+      ? payload.items[0].name
+      : `${payload.items[0].name} +${payload.items.length - 1}`
+    const route = currentDevice ? `${payload.deviceName} → ${currentDevice.displayName}` : payload.deviceName
+    pushTransferError(labelName, messageText, route)
+  }
+
   function handleRowDragStart(row: Row, event: DragEvent<HTMLTableRowElement>) {
     if (atRoot || row.offline) {
       event.preventDefault()
@@ -409,24 +428,27 @@ export default function FilePane({
   async function handleRowDrop(row: Row, event: DragEvent<HTMLTableRowElement>) {
     const payload = readPayload(event)
     if (!payload) return
+    // Dropping on a file row inside an open folder falls through to the pane's current folder.
+    if (place.share && row.kind !== 'folder') return
+
     event.preventDefault()
     event.stopPropagation()
     setDropHover(null)
     onDragPayload(null)
     if (!currentDevice || !online || payload.deviceId === currentDevice.id) {
-      onNotice('Drop onto a writable shared folder on a different online device.')
+      reportDropError(payload, 'Drop onto a writable shared folder on a different online device.')
       return
     }
     if (!place.share) {
       if (!row.writableShare) {
-        onNotice(`"${row.name}" is read-only. Turn off Read only in Devices to drop items here.`)
+        reportDropError(payload, `"${row.name}" is read-only. Turn off Read only in Devices to drop items here.`)
         return
       }
       await onEnqueueCopy(payload, currentDevice, row.key, [])
       return
     }
-    if (row.kind !== 'folder' || !writable) {
-      onNotice('Drop into a writable shared folder or subfolder.')
+    if (!writable) {
+      reportDropError(payload, `Read only. Turn off Read only for this folder on ${currentDevice.displayName} in Devices.`)
       return
     }
     await onEnqueueCopy(payload, currentDevice, place.share.id, [...place.path, row.name])
@@ -447,11 +469,11 @@ export default function FilePane({
     setDropHover(null)
     onDragPayload(null)
     if (!currentDevice || !online || !place.share || payload.deviceId === currentDevice.id) {
-      onNotice('Open a writable shared folder on a different online device to drop items here.')
+      reportDropError(payload, 'Open a writable shared folder on a different online device to drop items here.')
       return
     }
     if (!writable) {
-      onNotice(`Read only. Turn off Read only for this folder on ${currentDevice.displayName} in Devices.`)
+      reportDropError(payload, `Read only. Turn off Read only for this folder on ${currentDevice.displayName} in Devices.`)
       return
     }
     await onEnqueueCopy(payload, currentDevice, place.share.id, place.path)
@@ -528,7 +550,7 @@ export default function FilePane({
           type="button"
           className="files-icon-button"
           onClick={() => void pasteSelection()}
-          disabled={!canPaste || pending}
+          disabled={!canPaste}
           aria-label="Paste here"
           title={pasteHint}
         >
@@ -617,8 +639,10 @@ export default function FilePane({
                     setDropHover(null)
                   }}
                   onDragOver={(event) => handleRowDragOver(row, event)}
-                  onDragLeave={() => {
-                    if (dropHover === row.key) setDropHover(null)
+                  onDragLeave={(event) => {
+                    if (dropHover === row.key && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setDropHover(null)
+                    }
                   }}
                   onDrop={(event) => void handleRowDrop(row, event)}
                   onClick={(event) => selectRow(row, event)}

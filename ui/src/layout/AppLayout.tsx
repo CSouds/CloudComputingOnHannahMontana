@@ -2,6 +2,7 @@ import { ArrowLeftRight, UserRound } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NoticeTarget } from './AppNotice'
+import TransferDock from './TransferDock'
 import type { FileClipboard } from '../services/files.types'
 import { mainRoutes, settingsRoute } from '../routes'
 
@@ -54,7 +55,6 @@ export default function AppLayout() {
 
       <header className="topbar">
         <h1>{title}</h1>
-        <div className="app-notices" ref={setNoticeTarget} />
         {/* Reserve a consistent account entry point until account features are available. */}
         <button className="account-button" type="button" disabled aria-label="Account" title="Accounts coming soon">
           <UserRound size={20} aria-hidden="true" />
@@ -72,6 +72,11 @@ export default function AppLayout() {
           </NoticeTarget.Provider>
         </div>
       </main>
+
+      <div className="bottom-dock">
+        <div className="app-notices" ref={setNoticeTarget} />
+        <TransferDock showBars={pathname !== '/transfers'} />
+      </div>
     </div>
   )
 }
