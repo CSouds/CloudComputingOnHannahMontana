@@ -154,9 +154,13 @@ export default function TransfersPage() {
               <li key={job.id} className="lan-unsuccessful-row">
                 <strong className="lan-row-name" title={job.name}>{job.name}</strong>
                 <span className="lan-row-error" title={job.error ?? 'Canceled'}>
-                  {job.direction === 'incoming' ? `From ${job.source}: ` : ''}{job.error ?? 'Canceled'}
+                  {job.direction === 'incoming'
+                    ? `From ${job.source}: `
+                    : job.synced
+                      ? `${job.source} → ${job.destination}: `
+                      : ''}{job.error ?? 'Canceled'}
                 </span>
-                {job.state === 'failed' && job.direction !== 'incoming' && (
+                {job.state === 'failed' && job.direction !== 'incoming' && !job.synced && (
                   <button type="button" onClick={() => void run(() => retryTransfer(job.id))}>Retry</button>
                 )}
                 <button

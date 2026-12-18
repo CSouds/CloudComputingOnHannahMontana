@@ -108,6 +108,7 @@ function syncFromJobs() {
   }
 
   for (const job of snapshot.jobs) {
+    if (job.synced) continue
     const key = `job-${job.id}`
     const prevState = prevJobStates.get(job.id)
     prevJobStates.set(job.id, job.state)

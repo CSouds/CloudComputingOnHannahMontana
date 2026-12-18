@@ -8,11 +8,13 @@
 #include <httplib.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <limits>
 #include <regex>
+#include <set>
 #include <system_error>
 #include <vector>
 
@@ -97,6 +99,22 @@ Json listFolders(const Json& request) {
     };
 }
 
+bool matchesLegacyQueueJob(const Json& incoming, const Json& queueJobs) {
+    const auto syncId = incoming.value("syncId", std::string());
+    if (syncId.find(":in:") == std::string::npos) return false;
+    if (!incoming.contains("sourceLocation") || !incoming.contains("destinationLocation")) return false;
+    for (const auto& q : queueJobs) {
+        if (q.at("state") != incoming.at("state")) continue;
+        if (q.value("received", 0LL) != incoming.value("received", 0LL)) continue;
+        if (q.at("sourceLocation") != incoming.at("sourceLocation")) continue;
+        if (q.at("destinationLocation") != incoming.at("destinationLocation")) continue;
+        const long long qTime = q.value("completedAt", 0LL);
+        const long long inTime = incoming.value("completedAt", 0LL);
+        if ((qTime == 0 && inTime == 0) || std::llabs(qTime - inTime) <= 5000) return true;
+    }
+    return false;
+}
+
 } // namespace
 
 class Service::State {
@@ -106,10 +124,30 @@ public:
           host(setting("FILETRANSFER_LAN_HOST", "")), peerPort(portSetting("FILETRANSFER_LAN_PORT", "9000")),
           localPort(portSetting("FILETRANSFER_LOCAL_PORT", "9001")),
           origin(setting("FILETRANSFER_UI_ORIGIN", "http://localhost:3000")),
-          directory(stateDirectory(agentDir)), shares(directory), receiver(shares, directory),
+          directory(stateDirectory(agentDir)), shares(directory),
+          receiver(shares, directory, deviceId, [this] {
+              if (!shuttingDown) historySync.trigger();
+          }),
           queue(directory, [this](const std::string& url, const Json& body, const std::string& bearer) {
               return send(url, body, bearer);
-          }) {
+          }, deviceId, [this](const std::string& token) {
+              receiver.ignore(token);
+          }, [this] {
+              if (!shuttingDown) historySync.trigger();
+          }),
+          historySync(directory, [this](const std::string& url, const Json& body, const std::string& bearer) {
+              return send(url, body, bearer);
+          }, queue, receiver) {
+        // Drop pre-fix duplicate incoming records that already correspond to a local pull in queue.json.
+        const auto qJobs = queue.snapshot().at("jobs");
+        std::set<std::string> legacyDuplicateSyncIds;
+        for (const auto& inc : receiver.history()) {
+            if (matchesLegacyQueueJob(inc, qJobs) && inc.contains("syncId") && inc.at("syncId").is_string()) {
+                legacyDuplicateSyncIds.insert(inc.at("syncId").get<std::string>());
+            }
+        }
+        receiver.applyClearedSyncIds(legacyDuplicateSyncIds);
+
         static const std::regex address("[0-9]{1,3}(\\.[0-9]{1,3}){3}");
         if (!std::regex_match(host, address)) throw std::runtime_error("Set FILETRANSFER_LAN_HOST to this device's LAN IPv4 address.");
 
@@ -130,11 +168,15 @@ public:
                   << ", local API on 127.0.0.1:" << localPort << '\n';
     }
 
-    ~State() { stop(); }
+    ~State() {
+        shuttingDown = true;
+        stop();
+    }
 
     void announce() {
         send("/lan/announce", {{"host", host}, {"port", peerPort}}, "");
         queue.enable();
+        historySync.trigger();
     }
 
 private:
@@ -163,10 +205,28 @@ private:
         return data;
     }
 
-    // Outgoing queue jobs plus transfers other devices are pushing to this one.
+    // Outgoing queue jobs plus incoming transfers and group-synced history without duplicates.
     Json withIncoming(Json view) {
-        for (auto& job : view.at("jobs")) job["direction"] = "outgoing";
-        for (auto& job : receiver.history()) view["jobs"].push_back(std::move(job));
+        std::set<std::string> seenSyncIds;
+        for (auto& job : view.at("jobs")) {
+            job["direction"] = "outgoing";
+            if (job.contains("syncId") && job.at("syncId").is_string()) {
+                seenSyncIds.insert(job.at("syncId").get<std::string>());
+            }
+        }
+        for (auto& job : receiver.history()) {
+            const auto sid = job.value("syncId", std::string());
+            if (!sid.empty() && !seenSyncIds.insert(sid).second) continue;
+            view["jobs"].push_back(std::move(job));
+        }
+        for (auto& rec : historySync.records()) {
+            const auto sid = rec.value("syncId", std::string());
+            if (sid.empty() || !seenSyncIds.insert(sid).second) continue;
+            rec["id"] = "sync-" + sid;
+            rec["synced"] = true;
+            rec["direction"] = "outgoing";
+            view["jobs"].push_back(std::move(rec));
+        }
         return view;
     }
 
@@ -272,8 +332,52 @@ private:
             reply(out, withIncoming(queue.enqueue(parseBody(req))));
         });
         route(local, "/local/command", [this](const auto& req, auto& out) {
-            const auto body = parseBody(req);
-            // Incoming ids ("in-N") belong to the receiver; scope clears apply to both lists.
+            const Json body = parseBody(req);
+            const auto action = body.at("action").get<std::string>();
+            if (action == "clear") {
+                if (body.contains("id")) {
+                    const auto id = body.at("id").get<std::string>();
+                    if (id.rfind("sync-", 0) == 0) {
+                        historySync.recordClear({id.substr(5)});
+                        reply(out, withIncoming(queue.snapshot()));
+                    } else if (id.rfind("in-", 0) == 0 || id.rfind("peer-", 0) == 0) {
+                        const auto ids = receiver.collectSyncIdsForClear(body);
+                        receiver.command(body);
+                        historySync.recordClear(ids);
+                        reply(out, withIncoming(queue.snapshot()));
+                    } else {
+                        const auto ids = queue.collectSyncIdsForClear(body);
+                        auto snap = queue.command(body);
+                        historySync.recordClear(ids);
+                        reply(out, withIncoming(std::move(snap)));
+                    }
+                    return;
+                }
+                const auto scope = body.value("scope", std::string("all"));
+                if (scope != "all" && scope != "completed" && scope != "unsuccessful")
+                    throw Failure(400, "Invalid clear scope.");
+                auto ids = queue.collectSyncIdsForClear(body);
+                const auto recIds = receiver.collectSyncIdsForClear(body);
+                ids.insert(ids.end(), recIds.begin(), recIds.end());
+                for (const auto& rec : historySync.records()) {
+                    if (!rec.contains("syncId") || !rec.at("syncId").is_string()) continue;
+                    const auto& st = rec.at("state");
+                    if (scope == "all" || (scope == "completed" && st == "completed")
+                            || (scope == "unsuccessful" && (st == "failed" || st == "canceled"))) {
+                        ids.push_back(rec.at("syncId").get<std::string>());
+                    }
+                }
+                receiver.command(body);
+                auto snap = queue.command(body);
+                historySync.recordClear(ids, scope);
+                reply(out, withIncoming(std::move(snap)));
+                return;
+            }
+            if (body.contains("id") && body.at("id").is_string()
+                    && body.at("id").get_ref<const std::string&>().rfind("sync-", 0) == 0) {
+                throw Failure(409, "That action is unavailable for this transfer.");
+            }
+            // Incoming/peer ids belong to the receiver.
             reply(out, withIncoming(receiver.command(body) ? queue.snapshot() : queue.command(body)));
         });
 
@@ -297,6 +401,31 @@ private:
             auto grant = verify(token, "copy", "destination");
             grant["folder"] = true;
             reply(out, receiver.start(token, grant, copyDetails(req)));
+        });
+        route(peer, "/peer/record", [this](const auto& req, auto& out) {
+            const auto token = requestToken(req);
+            const Json body = parseBody(req);
+            if (body.value("register", false)) {
+                const auto grant = verify(token, "copy", "source");
+                receiver.authorizeSourceRecord(token, body.at("syncId").get<std::string>(), grant.at("operation"));
+                reply(out, {{"accepted", true}});
+                return;
+            }
+            const auto syncId = body.at("syncId").get<std::string>();
+            Json operation;
+            if (!receiver.hasAuthorizedSourceRecord(token, syncId, operation)) {
+                operation = verify(token, "copy", "source").at("operation");
+            }
+            const auto stateName = body.at("state").get<std::string>();
+            if (stateName != "completed" && stateName != "failed" && stateName != "canceled")
+                throw Failure(400, "Invalid transfer state.");
+            Json record = body;
+            record["sourceLocation"] = {{"device", operation.at("source")},
+                {"share", operation.at("sourceShare")}, {"path", operation.at("sourcePath")}};
+            record["destinationLocation"] = {{"device", operation.at("destination")},
+                {"share", operation.at("destinationShare")}, {"path", operation.at("destinationPath")}};
+            receiver.savePeerRecord(record);
+            reply(out, {{"accepted", true}});
         });
         route(peer, "/peer/folder", [this](const auto& req, auto& out) {
             const auto grant = verify(requestToken(req), "copy", "source");
@@ -357,9 +486,11 @@ private:
     const int localPort;
     const std::string origin;
     const fs::path directory;
+    std::atomic<bool> shuttingDown{false};
     Shares shares;
     Receiver receiver;
     Queue queue;
+    HistorySync historySync;
     httplib::Server local;
     httplib::Server peer;
     std::thread localThread;

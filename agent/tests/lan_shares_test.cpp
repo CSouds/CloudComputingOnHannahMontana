@@ -185,11 +185,92 @@ void testIncomingHistory() {
         throw std::runtime_error("Incoming history did not persist.");
 }
 
+void testPullIgnoreAndSync() {
+    TestDirectory state, shareDir;
+    lan::Shares shares(shareDir.path);
+    const std::string devA = "11111111-1111-1111-1111-111111111111";
+    const std::string devB = "22222222-2222-2222-2222-222222222222";
+    const auto op = [&](const std::string& src, const std::string& dst, const std::string& path) {
+        return lan::Json{
+            {"kind", "copy"}, {"source", src}, {"sourceShare", "s1"}, {"sourcePath", path},
+            {"destination", dst}, {"destinationShare", "s2"}, {"destinationPath", ""},
+        };
+    };
+
+    lan::saveJson(state.path / "queue.json", {
+        {"paused", true},
+        {"nextId", 2},
+        {"jobs", lan::Json::array({
+            {{"id", "1"}, {"syncId", "sync-local-1"}, {"name", "pull.bin"}, {"folder", false},
+             {"source", "Carson"}, {"destination", "Connor"},
+             {"operation", op(devB, devA, "pull.bin")},
+             {"state", "completed"}, {"received", 42}, {"total", 42}, {"completedAt", 1000}},
+        })},
+    });
+
+    lan::Receiver receiver(shares, state.path, devA);
+    receiver.ignore("local-pull-token");
+    receiver.start("local-pull-token", {
+        {"sourceUrl", "http://127.0.0.1:1"},
+        {"operation", op(devB, devA, "pull.bin")},
+    }, {{"name", "pull.bin"}, {"source", "Carson"}, {"destination", "Connor"}, {"total", 42}});
+    if (!receiver.history().empty())
+        throw std::runtime_error("Ignored local pull created a duplicate incoming record.");
+
+    receiver.savePeerRecord({
+        {"syncId", "sync-peer-1"},
+        {"name", "shared.txt"},
+        {"folder", false},
+        {"source", "Connor"},
+        {"destination", "Carson"},
+        {"sourceLocation", {{"device", devA}, {"share", "s1"}, {"path", "shared.txt"}}},
+        {"destinationLocation", {{"device", devB}, {"share", "s2"}, {"path", ""}}},
+        {"state", "completed"},
+        {"received", 10},
+        {"total", 10},
+        {"completedAt", 2000},
+    });
+    if (receiver.history().size() != 1 || receiver.history()[0].at("direction") != "outgoing"
+            || receiver.history()[0].at("id") != "peer-1")
+        throw std::runtime_error("Peer record was not saved as outgoing peer-1.");
+
+    lan::Queue queue(state.path, [](const std::string&, const lan::Json&, const std::string&) {
+        return lan::Json::object();
+    }, devA);
+
+    lan::Json syncedPayload;
+    lan::HistorySync sync(state.path, [&](const std::string& endpoint, const lan::Json& body, const std::string&) {
+        if (endpoint == "/lan/history/sync") {
+            syncedPayload = body;
+            return lan::Json{
+                {"records", lan::Json::array({
+                    {{"syncId", "sync-remote-only"}, {"name", "from-carson.txt"}, {"folder", false},
+                     {"source", "Carson"}, {"destination", "Connor"},
+                     {"sourceLocation", {{"device", devB}, {"share", "s2"}, {"path", "from-carson.txt"}}},
+                     {"destinationLocation", {{"device", devA}, {"share", "s1"}, {"path", ""}}},
+                     {"state", "completed"}, {"received", 5}, {"total", 5}, {"completedAt", 3000}},
+                })},
+                {"clearedSyncIds", lan::Json::array({"sync-peer-1"})},
+            };
+        }
+        return lan::Json::object();
+    }, queue, receiver);
+
+    sync.syncNow();
+    if (syncedPayload.at("records").size() != 2)
+        throw std::runtime_error("HistorySync did not export both queue and peer records.");
+    if (!receiver.history().empty())
+        throw std::runtime_error("HistorySync did not apply clearedSyncIds to receiver.");
+    if (sync.records().size() != 1 || sync.records()[0].at("syncId") != "sync-remote-only")
+        throw std::runtime_error("HistorySync did not retain remote synced record.");
+}
+
 int main() {
     try {
         testFolders();
         testQueueClear();
         testIncomingHistory();
+        testPullIgnoreAndSync();
         TestDirectory folder;
         write(folder.path / "notes.txt", "existing");
         const auto publish = [&](const std::string& data) {
