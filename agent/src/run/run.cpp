@@ -1,6 +1,7 @@
 #include "run.hpp"
 
 #include "api/http.hpp"
+#include "health/health.hpp"
 #include "lan/lan.hpp"
 #include "platform/process.hpp"
 #include "server/server.hpp"
@@ -13,6 +14,7 @@
 #include <thread>
 #include <cstdlib>
 #include <memory>
+#include <utility>
 
 namespace {
 // Matches the backend's online window, which allows a few missed beats.
@@ -60,7 +62,28 @@ int runAgent(const std::filesystem::path& agentDir) {
     }
 
     const std::string endpoint = backendUrl + "/devices/heartbeat";
-    const std::string body = nlohmann::json{{"agentVersion", FILETRANSFER_VERSION}}.dump();
+    health::CpuSampler cpuSampler;
+    const auto heartbeatBody = [&cpuSampler]() {
+        const auto snapshot = health::collect();
+        const auto cpu = cpuSampler.sample();
+        nlohmann::json disks = nlohmann::json::array();
+        for (const auto& disk : snapshot.disks) {
+            disks.push_back({{"mount", disk.mount}, {"totalBytes", disk.totalBytes},
+                             {"availableBytes", disk.availableBytes}});
+        }
+        return nlohmann::json{
+            {"hostname", snapshot.hostname},
+            {"os", snapshot.os},
+            {"uptimeSeconds", snapshot.uptimeSeconds},
+            {"cpu", {{"cores", snapshot.cpuCores},
+                     {"usagePercent", cpu ? nlohmann::json(*cpu) : nlohmann::json(nullptr)},
+                     {"loadAverage1m", snapshot.loadAverage1m >= 0
+                         ? nlohmann::json(snapshot.loadAverage1m) : nlohmann::json(nullptr)}}},
+            {"memory", {{"totalBytes", snapshot.memoryTotalBytes},
+                        {"availableBytes", snapshot.memoryAvailableBytes}}},
+            {"disks", std::move(disks)}
+        };
+    };
     std::cout << "Agent " << FILETRANSFER_VERSION << " reporting to " << backendUrl << std::endl;
 
     AgentServer server(ServerConfig::fromEnvironment(FILETRANSFER_VERSION));
@@ -69,6 +92,10 @@ int runAgent(const std::filesystem::path& agentDir) {
     while (true) {
         // Keep running through network or backend errors; the next beat may succeed.
         try {
+            const std::string body = nlohmann::json{
+                {"agentVersion", FILETRANSFER_VERSION},
+                {"health", heartbeatBody()}
+            }.dump();
             const auto response = api::postJson(endpoint, body, deviceToken);
             if (response.status != 200) {
                 std::cerr << "Heartbeat rejected with HTTP " << response.status << '\n';

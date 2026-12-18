@@ -6,6 +6,7 @@ import { requestUpdate, type Device } from '../../services/devices'
 import { useGroupDevices } from '../../services/useGroupDevices'
 import DeviceArt from '../home/DeviceArt'
 import SharedFoldersPanel from './SharedFoldersPanel'
+import DeviceHealthPanel from './DeviceHealthPanel'
 import './DevicesPage.css'
 
 // What the device's update action should say and whether it can be used.
@@ -119,12 +120,15 @@ export default function DevicesPage() {
 
         <div className="devices-detail">
           {selected ? (
+            <>
+            <DeviceHealthPanel device={selected} />
             <SharedFoldersPanel
               key={selected.id}
               device={selected}
               isCurrent={selected.id === result.currentDeviceId}
               onClose={() => setSelectedId(null)}
             />
+            </>
           ) : (
             <p className="devices-placeholder">Select a device</p>
           )}

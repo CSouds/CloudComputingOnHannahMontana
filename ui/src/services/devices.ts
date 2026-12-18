@@ -8,6 +8,28 @@ export type DeviceType = 'laptop' | 'desktop' | 'server'
 
 // Mirrors the backend's DeviceSummary record. deviceType is null when the device never reported one.
 // agentVersion is the git commit the device's agent runs, or null before its first heartbeat.
+export interface DiskHealth {
+  mount: string
+  totalBytes: number
+  availableBytes: number
+}
+
+export interface DeviceHealth {
+  hostname: string
+  os: string
+  uptimeSeconds: number
+  cpu: {
+    cores: number
+    usagePercent: number | null
+    loadAverage1m: number | null
+  }
+  memory: {
+    totalBytes: number
+    availableBytes: number
+  }
+  disks: DiskHealth[]
+}
+
 export interface Device {
   id: string
   displayName: string
@@ -16,6 +38,7 @@ export interface Device {
   agentVersion: string | null
   online: boolean
   updatePending: boolean
+  health: DeviceHealth | null
 }
 
 // Mirrors the backend's GroupDevicesResponse record.
