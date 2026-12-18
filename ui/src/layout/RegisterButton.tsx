@@ -55,7 +55,6 @@ export default function RegisterButton() {
           {error && <p className="register-error">{error}</p>}
           {invitation && (
             <>
-              <p className="register-hint">Paste this when the new device runs <code>FileTransfer register</code>.</p>
               <div className="register-token">
                 <code>{invitation.invitationToken}</code>
                 <button type="button" onClick={copy} aria-label="Copy invitation token" title="Copy">

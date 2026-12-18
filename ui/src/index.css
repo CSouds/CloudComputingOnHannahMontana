@@ -236,9 +236,6 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 8px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
 }
 
 .register-token code {
