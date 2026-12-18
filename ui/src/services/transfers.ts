@@ -12,6 +12,7 @@ export interface TransferJob {
   state: 'queued' | 'active' | 'completed' | 'failed' | 'canceled'
   // Incoming jobs are copies another device is pushing here; their ids start with "in-".
   direction?: 'incoming' | 'outgoing'
+  synced?: boolean
   received: number
   total: number
   completedAt?: number
