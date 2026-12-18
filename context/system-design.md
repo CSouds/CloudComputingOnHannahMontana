@@ -1,5 +1,7 @@
 # Transfer queue design
 
+> **Historical planning document.** See the [current setup guide](../README.md) for implemented features and two-device instructions.
+
 Status: recommendation for discussion; no queue decisions accepted yet.
 
 ## Verified current state

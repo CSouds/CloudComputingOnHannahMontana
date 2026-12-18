@@ -1,5 +1,7 @@
 # UI design and interaction decisions
 
+> **Historical planning document.** See the [current setup guide](../README.md) for implemented features and two-device instructions.
+
 Approved November 23, 2026, through homepage and workflow mockup reviews. These decisions supplement the original proposal; they describe the intended UI, **not implemented functionality**. The six images below are the final approved set. Earlier concepts in the conversation are superseded where they differ.
 
 ## Approved mockups

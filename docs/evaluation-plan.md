@@ -1,5 +1,7 @@
 # Evaluation plan
 
+> **Historical planning document.** See the [current setup guide](../README.md) for implemented features and two-device instructions.
+
 Source: [File Transfer Across Network](sources/file-transfer-across-network.pdf), pages 4–5.
 
 Judge the project by measured behavior on real devices, not feature count. Each experiment must produce a table, screenshot, or log for the final report. Save raw results during the December 7–11 test-and-document phase.

@@ -1,5 +1,7 @@
 # Project overview and scope
 
+> **Historical planning document.** See the [current setup guide](../README.md) for implemented features and two-device instructions.
+
 Source: [File Transfer Across Network](sources/file-transfer-across-network.pdf), page 1; semester boundary also on pages 2 and 5.
 
 ## Project identity

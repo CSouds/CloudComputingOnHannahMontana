@@ -1,5 +1,7 @@
 # Architecture and API planning
 
+> **Historical planning document.** See the [current setup guide](../README.md) for implemented features and two-device instructions.
+
 Source: [File Transfer Across Network](sources/file-transfer-across-network.pdf), pages 2–3; initial endpoint list on page 4; recorded decisions on page 5.
 
 ## Current decision: shared registration backend
