@@ -538,3 +538,45 @@
 @container (max-width: 760px) {
   .health-meters, .health-facts { grid-template-columns: minmax(0, 1fr); }
 }
+
+.health-dialog {
+  position: relative;
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--app-text);
+  container-type: inline-size;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+
+.health-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.health-dialog .device-health {
+  margin-bottom: 0;
+  padding-right: 56px;
+}
+
+.health-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.health-dialog-close:hover {
+  background: var(--app-hover);
+  color: var(--app-text);
+}

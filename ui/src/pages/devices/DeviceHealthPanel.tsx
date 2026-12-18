@@ -1,3 +1,5 @@
+import { X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import type { Device } from '../../services/devices'
 
 interface DeviceHealthPanelProps { device: Device }
@@ -28,7 +30,7 @@ function UsageBar({ value, label }: { value: number | null; label: string }) {
   )
 }
 
-export default function DeviceHealthPanel({ device }: DeviceHealthPanelProps) {
+function DeviceHealthPanel({ device }: DeviceHealthPanelProps) {
   const health = device.health
   return (
     <section className="device-health" aria-label={`Health of ${device.displayName}`}>
@@ -61,5 +63,30 @@ export default function DeviceHealthPanel({ device }: DeviceHealthPanelProps) {
         </>
       )}
     </section>
+  )
+}
+
+// Shows a device's health snapshot in a modal; Escape, the close button, or a backdrop click dismiss it.
+export default function DeviceHealthDialog({ device, onClose }: { device: Device; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="health-dialog"
+      aria-label={`Health of ${device.displayName}`}
+      onClose={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current?.close() }}
+    >
+      <button type="button" className="health-dialog-close" aria-label="Close" onClick={() => dialogRef.current?.close()}>
+        <X size={18} aria-hidden="true" />
+      </button>
+      <DeviceHealthPanel device={device} />
+    </dialog>
   )
 }

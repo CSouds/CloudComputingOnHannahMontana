@@ -7,7 +7,7 @@ import { useGroupDevices } from '../../services/useGroupDevices'
 import { getSelectedDeviceId, setSelectedDeviceId } from './devicesState'
 import DeviceArt from '../home/DeviceArt'
 import SharedFoldersPanel from './SharedFoldersPanel'
-import DeviceHealthPanel from './DeviceHealthPanel'
+import DeviceHealthDialog from './DeviceHealthPanel'
 import './DevicesPage.css'
 
 // What the device's update action should say and whether it can be used.
@@ -27,6 +27,7 @@ export default function DevicesPage() {
     setSelectedId(id)
   }
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [healthId, setHealthId] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
   // Check for a newer main on each device refresh; the service caches GitHub's answer.
@@ -68,6 +69,7 @@ export default function DevicesPage() {
   if (!result) return <AppNotice>{error}</AppNotice>
 
   const selected = result.devices.find((device) => device.id === selectedId) ?? null
+  const healthDevice = result.devices.find((device) => device.id === healthId) ?? null
 
   return (
     <section className="devices-page">
@@ -112,6 +114,9 @@ export default function DevicesPage() {
                       <button type="button" role="menuitem" disabled={button.disabled} onClick={() => update(device.id)}>
                         {button.label}
                       </button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuId(null); setHealthId(device.id) }}>
+                        Device health
+                      </button>
                       <span className="devices-muted">
                         Agent version <code>{device.agentVersion ?? '—'}</code>
                       </span>
@@ -125,20 +130,18 @@ export default function DevicesPage() {
 
         <div className="devices-detail">
           {selected ? (
-            <>
-            <DeviceHealthPanel device={selected} />
             <SharedFoldersPanel
               key={selected.id}
               device={selected}
               isCurrent={selected.id === result.currentDeviceId}
               onClose={() => chooseDevice(null)}
             />
-            </>
           ) : (
             <p className="devices-placeholder">Select a device</p>
           )}
         </div>
       </div>
+      {healthDevice && <DeviceHealthDialog key={healthDevice.id} device={healthDevice} onClose={() => setHealthId(null)} />}
     </section>
   )
 }
